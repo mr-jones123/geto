@@ -99,7 +99,17 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
                     onPickModel = { pickModel.launch(arrayOf("*/*")) },
                     onPickFolder = { pickFolder.launch(null) },
                     onOpenHub = viewModel::openHub,
+                    device = state.device,
+                    onCycleDevice = viewModel::cycleDevice,
                 )
+                state.perf?.let { perf ->
+                    Text(
+                        text = perf,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 state.notice?.let { notice ->
                     NoticeCard(notice, onDismiss = viewModel::dismissNotice)
                 }
@@ -153,6 +163,8 @@ private fun Header(
     onPickModel: () -> Unit,
     onPickFolder: () -> Unit,
     onOpenHub: () -> Unit,
+    device: String,
+    onCycleDevice: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -182,6 +194,7 @@ private fun Header(
                 onClick = onPickFolder,
             )
             Chip(label = "Hugging Face", active = false, onClick = onOpenHub)
+            Chip(label = "Device: $device", active = device != "CPU", onClick = onCycleDevice)
         }
     }
 }

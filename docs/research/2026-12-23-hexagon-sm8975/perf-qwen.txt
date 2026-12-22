@@ -1,0 +1,14 @@
+--------- beginning of main
+12-22 12:05:44.215 29337 29351 I GetoPerf: DEVICES [GPUOpenCL:gpu, HTP0:gpu, CPU:cpu]
+12-22 12:05:47.593 29337 29355 I GetoPerf: GEN device=CPU tokens=125 ttftMs=102.1 decodeTps=59.39 totalMs=2190.0
+12-22 12:05:47.593 29337 29351 I GetoPerf: RESULT model=qwen2.5-1.5b-q4_k_m.gguf run=0 loadMs=1188 device=CPU tokens=125 ttftMs=102.1 decodeTps=59.39 totalMs=2190.0 reply=634
+12-22 12:05:50.486 29337 29355 I GetoPerf: GEN device=CPU tokens=114 ttftMs=111.0 decodeTps=57.51 totalMs=2075.8
+12-22 12:05:50.486 29337 29351 I GetoPerf: RESULT model=qwen2.5-1.5b-q4_k_m.gguf run=1 loadMs=744 device=CPU tokens=114 ttftMs=111.0 decodeTps=57.51 totalMs=2075.8 reply=557
+12-22 12:05:53.211 29337 29355 I GetoPerf: GEN device=CPU tokens=103 ttftMs=132.3 decodeTps=57.46 totalMs=1907.6
+12-22 12:05:53.211 29337 29351 I GetoPerf: RESULT model=qwen2.5-1.5b-q4_k_m.gguf run=2 loadMs=745 device=CPU tokens=103 ttftMs=132.3 decodeTps=57.46 totalMs=1907.6 reply=482
+12-22 12:05:55.835 29337 29355 I GetoPerf: GEN device=HTP0 tokens=105 ttftMs=30.9 decodeTps=52.34 totalMs=2017.8
+12-22 12:05:55.835 29337 29351 I GetoPerf: RESULT model=qwen2.5-1.5b-q4_k_m.gguf run=0 loadMs=530 device=HTP0 tokens=105 ttftMs=30.9 decodeTps=52.34 totalMs=2017.8 reply=513
+12-22 12:05:58.923 29337 29355 I GetoPerf: GEN device=HTP0 tokens=121 ttftMs=30.3 decodeTps=52.06 totalMs=2335.4
+12-22 12:05:58.923 29337 29351 I GetoPerf: RESULT model=qwen2.5-1.5b-q4_k_m.gguf run=1 loadMs=695 device=HTP0 tokens=121 ttftMs=30.3 decodeTps=52.06 totalMs=2335.4 reply=579
+12-22 12:06:02.113 29337 29355 I GetoPerf: GEN device=HTP0 tokens=128 ttftMs=30.7 decodeTps=52.21 totalMs=2463.2
+12-22 12:06:02.114 29337 29351 I GetoPerf: RESULT model=qwen2.5-1.5b-q4_k_m.gguf run=2 loadMs=666 device=HTP0 tokens=128 ttftMs=30.7 decodeTps=52.21 totalMs=2463.2 reply=623

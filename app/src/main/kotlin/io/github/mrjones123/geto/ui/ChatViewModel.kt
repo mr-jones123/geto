@@ -60,6 +60,9 @@ data class ChatUiState(
     val hubFiles: List<HfFile> = emptyList(),
     val hubError: String? = null,
     val hubProgress: HfProgress? = null,
+    val device: String = "CPU",
+    val devices: List<String> = emptyList(),
+    val perf: String? = null,
 )
 
 data class HfProgress(val path: String, val bytes: Long, val total: Long)
@@ -67,7 +70,7 @@ data class HfProgress(val path: String, val bytes: Long, val total: Long)
 /** Everything the one screen needs, wired by hand. */
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("geto", Context.MODE_PRIVATE)
-    private val llm = NativeLlama()
+    private val llm = NativeLlama(application.applicationInfo.nativeLibraryDir)
     private val shell = TermuxShell(application)
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
@@ -84,11 +87,35 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
 
     init {
+        val available = llm.devices().map { it.substringBefore(':') }
+        val wanted = prefs.getString(KEY_DEVICE, null) ?: "CPU"
+        val chosen = if (wanted in available) wanted else "CPU"
+        applyDevice(chosen)
+        _state.update { it.copy(device = chosen, devices = available) }
         prefs.getString(KEY_FOLDER, null)?.let { saved ->
             runCatching { Uri.parse(saved) }.getOrNull()?.let(::openFolder)
         }
         val savedModel = prefs.getString(KEY_MODEL, null)
         if (savedModel != null && File(savedModel).isFile) loadModel(savedModel)
+    }
+
+    /** Sets the backend before the next load: CPU for no offload, anything else for all layers. */
+    private fun applyDevice(name: String) {
+        llm.device = if (name == "CPU") null else name
+        llm.gpuLayers = if (name == "CPU") 0 else 99
+    }
+
+    /** Cycles through the registered devices and reloads the model on the new one. */
+    fun cycleDevice() {
+        val state = _state.value
+        if (state.devices.isEmpty()) return
+        val index = state.devices.indexOf(state.device)
+        val next = state.devices[(index + 1) % state.devices.size]
+        prefs.edit().putString(KEY_DEVICE, next).apply()
+        applyDevice(next)
+        _state.update { it.copy(device = next) }
+        val path = prefs.getString(KEY_MODEL, null)
+        if (llm.isLoaded && path != null && File(path).isFile) loadModel(path)
     }
 
     fun pickModel(uri: Uri) {
@@ -249,6 +276,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     busy = false,
                     streaming = "",
                     messages = if (reply.isNotBlank()) s.messages + ChatMessage(ChatRole.ASSISTANT, reply) else s.messages,
+                    perf = llm.lastStats?.line(),
                 )
             }
         }
@@ -313,6 +341,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
         private const val KEY_MODEL = "model"
         private const val KEY_FOLDER = "folder"
+        private const val KEY_DEVICE = "device"
 
         private fun displayName(context: Context, uri: Uri): String {
             val queried = runCatching {

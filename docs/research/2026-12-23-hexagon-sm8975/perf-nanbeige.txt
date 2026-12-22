@@ -1,0 +1,14 @@
+--------- beginning of main
+12-22 12:06:11.469  1862  1877 I GetoPerf: DEVICES [GPUOpenCL:gpu, HTP0:gpu, CPU:cpu]
+12-22 12:06:23.749  1862  1883 I GetoPerf: GEN device=CPU tokens=128 ttftMs=552.1 decodeTps=13.77 totalMs=9778.2
+12-22 12:06:23.749  1862  1877 I GetoPerf: RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=2501 device=CPU tokens=128 ttftMs=552.1 decodeTps=13.77 totalMs=9778.2 reply=592
+12-22 12:06:36.627  1862  1883 I GetoPerf: GEN device=CPU tokens=128 ttftMs=638.5 decodeTps=13.43 totalMs=10092.9
+12-22 12:06:36.627  1862  1877 I GetoPerf: RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=1 loadMs=2621 device=CPU tokens=128 ttftMs=638.5 decodeTps=13.43 totalMs=10092.9 reply=677
+12-22 12:06:49.115  1862  1883 I GetoPerf: GEN device=CPU tokens=128 ttftMs=608.7 decodeTps=13.27 totalMs=10179.8
+12-22 12:06:49.115  1862  1877 I GetoPerf: RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=2 loadMs=2092 device=CPU tokens=128 ttftMs=608.7 decodeTps=13.27 totalMs=10179.8 reply=571
+12-22 12:07:00.647  1862  1883 I GetoPerf: GEN device=HTP0 tokens=128 ttftMs=129.3 decodeTps=14.22 totalMs=9058.2
+12-22 12:07:00.647  1862  1877 I GetoPerf: RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=2311 device=HTP0 tokens=128 ttftMs=129.3 decodeTps=14.22 totalMs=9058.2 reply=624
+12-22 12:07:12.288  1862  1883 I GetoPerf: GEN device=HTP0 tokens=128 ttftMs=127.6 decodeTps=14.22 totalMs=9058.9
+12-22 12:07:12.288  1862  1877 I GetoPerf: RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=1 loadMs=2482 device=HTP0 tokens=128 ttftMs=127.6 decodeTps=14.22 totalMs=9058.9 reply=662
+12-22 12:07:23.941  1862  1883 I GetoPerf: GEN device=HTP0 tokens=128 ttftMs=126.1 decodeTps=14.26 totalMs=9032.7
+12-22 12:07:23.942  1862  1877 I GetoPerf: RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=2 loadMs=2512 device=HTP0 tokens=128 ttftMs=126.1 decodeTps=14.26 totalMs=9032.7 reply=586

@@ -1,0 +1,4 @@
+--------- beginning of main
+12-22 12:14:12.326 21576 21590 I GetoPerf: DEVICES [GPUOpenCL:gpu, HTP0:gpu, CPU:cpu]
+12-22 12:14:20.211 21576 21595 I GetoPerf: GEN device=HTP0 tokens=512 ttftMs=22.2 decodeTps=72.44 totalMs=7075.8
+12-22 12:14:20.212 21576 21590 I GetoPerf: RESULT model=LFM2.5-1.2B-Q4_K_M.gguf run=0 loadMs=808 device=HTP0 tokens=512 ttftMs=22.2 decodeTps=72.44 totalMs=7075.8 reply=2527

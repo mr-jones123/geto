@@ -24,7 +24,14 @@ Additional permissions), and `~/.termux/termux.properties` must contain
 - `MainActivity` hosts `ChatScreen`, which drives `ChatViewModel`. The ViewModel owns the
   object graph by hand: `NativeLlama`, `TermuxShell`, the chosen `Project` and its `Preview`.
 - Picking a model copies it into `filesDir/models/` and loads it with llama.cpp
-  (`NativeLlama.load`, JNI in `app/src/main/cpp/geto_jni.cpp`).
+  (`NativeLlama.load`, JNI in `app/src/main/cpp/geto_jni.cpp`). The native side ships as
+  shared libraries in `app/src/main/jniLibs/arm64-v8a` (llama.cpp v0.8.0 built with
+  `GGML_BACKEND_DL=ON`; CPU, OpenCL and Hexagon backends), rebuilt by
+  `tools/build-android-npu.sh` from the Snapdragon toolchain container. `nativeInit` loads
+  the backend modules from the app's native lib dir and sets `ADSP_LIBRARY_PATH`; the
+  "Device" chip cycles CPU / HTP0 / GPUOpenCL and reloads the model, and every generation
+  logs a `GetoPerf` line (TTFT, decode tok/s). Measurements:
+  `docs/research/2026-12-23-hexagon-sm8975.md`.
 - Picking a folder takes a persisted Storage Access Framework grant (`SafProject`).
 - Sending a message starts `Agent.turn` (`agent/Agent.kt`): render the messages, generate,
   read one tool call, approve if the tool asks, run it, append the result, repeat up to 12

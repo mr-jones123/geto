@@ -2,14 +2,18 @@
 #include <android/log.h>
 #include <atomic>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <string>
 #include <vector>
 
 #include "llama.h"
+#include "ggml.h"
+#include "ggml-backend.h"
 
 #define LOG_TAG "geto"
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 namespace {
@@ -96,14 +100,86 @@ jstring toJava(JNIEnv * env, const std::string & s) {
 
 } // namespace
 
+namespace {
+
+void log_to_android(enum ggml_log_level level, const char * text, void * /*user*/) {
+    int priority = ANDROID_LOG_INFO;
+    if (level == GGML_LOG_LEVEL_ERROR) priority = ANDROID_LOG_ERROR;
+    else if (level == GGML_LOG_LEVEL_WARN) priority = ANDROID_LOG_WARN;
+    __android_log_print(priority, "ggml", "%s", text);
+}
+
+} // namespace
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_mrjones123_geto_llm_NativeLlama_nativeInit(
+        JNIEnv * env, jobject /*thiz*/, jstring libDir) {
+    static std::once_flag once;
+    std::call_once(once, [&]() {
+        ggml_log_set(log_to_android, nullptr);
+        llama_backend_init();
+        std::string dir = fromJava(env, libDir);
+        if (!dir.empty()) {
+            // The DSP loads the Hexagon skeleton by name and searches ADSP_LIBRARY_PATH,
+            // which an app does not have set: the app's native lib dir holds the skels.
+            std::string adsp = dir +
+                ";/vendor/dsp/cdsp;/vendor/lib/rfsa/adsp;/system/lib/rfsa/adsp;/dsp";
+            setenv("ADSP_LIBRARY_PATH", adsp.c_str(), 1);
+            ggml_backend_load_all_from_path(dir.c_str());
+        }
+        LOGI("backends loaded: %zu, devices: %zu", ggml_backend_reg_count(), ggml_backend_dev_count());
+    });
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_io_github_mrjones123_geto_llm_NativeLlama_nativeDevices(
+        JNIEnv * env, jobject /*thiz*/) {
+    static std::once_flag once;
+    std::call_once(once, []() { llama_backend_init(); });
+    std::string out;
+    const size_t count = ggml_backend_dev_count();
+    for (size_t i = 0; i < count; i++) {
+        ggml_backend_dev_t dev = ggml_backend_dev_get(i);
+        if (dev == nullptr) continue;
+        const char * name = ggml_backend_dev_name(dev);
+        if (name == nullptr) continue;
+        const char * kind = "cpu";
+        switch (ggml_backend_dev_type(dev)) {
+            case GGML_BACKEND_DEVICE_TYPE_GPU: kind = "gpu"; break;
+            case GGML_BACKEND_DEVICE_TYPE_IGPU: kind = "gpu"; break;
+            case GGML_BACKEND_DEVICE_TYPE_ACCEL: kind = "accel"; break;
+            default: break;
+        }
+        if (!out.empty()) out += ",";
+        out += name;
+        out += ":";
+        out += kind;
+    }
+    return toJava(env, out);
+}
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
-        JNIEnv * env, jobject /*thiz*/, jstring path, jint nCtx, jint nThreads) {
+        JNIEnv * env, jobject /*thiz*/, jstring path, jint nCtx, jint nThreads,
+        jint gpuLayers, jstring device) {
     static std::once_flag once;
     std::call_once(once, []() { llama_backend_init(); });
     std::string file = fromJava(env, path);
     llama_model_params mp = llama_model_default_params();
-    mp.n_gpu_layers = 0;
+    mp.n_gpu_layers = gpuLayers;
+    // An explicit device (HTP0 and the like) pins the offload to it; null means the default,
+    // which is the CPU when there is no offload device or n_gpu_layers is 0.
+    ggml_backend_dev_t chosen[2] = {nullptr, nullptr};
+    if (device != nullptr) {
+        std::string dev = fromJava(env, device);
+        if (!dev.empty()) {
+            ggml_backend_dev_t found = ggml_backend_dev_by_name(dev.c_str());
+            if (found != nullptr) {
+                chosen[0] = found;
+                mp.devices = chosen;
+            }
+        }
+    }
     llama_model * model = llama_model_load_from_file(file.c_str(), mp);
     if (model == nullptr) {
         LOGE("could not load the model from %s", file.c_str());
