@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "kiln"
+rootProject.name = "geto"
 include(":app")

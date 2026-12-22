@@ -1,21 +1,21 @@
-# Kiln architecture
+# Geto architecture
 
-Kiln is a one-module Android app that runs a local GGUF model through llama.cpp and lets it
+Geto is a one-module Android app that runs a local GGUF model through llama.cpp and lets it
 build a website in one folder on the phone. The model reads and writes files in that folder,
 runs commands in Termux with the user's approval for each one, and shows the page in a
-preview WebView. All of it lives in `app/` at package `io.github.alpharomercoma.kiln`.
+preview WebView. All of it lives in `app/` at package `io.github.alpharomercoma.geto`.
 
 ## Quick start
 
 ```sh
 export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
 ./gradlew :app:testDebugUnitTest     # 70 JVM tests, no device needed
-./gradlew :app:assembleDebug         # debug APK with lib/arm64-v8a/libkiln.so
+./gradlew :app:assembleDebug         # debug APK with lib/arm64-v8a/libgeto.so
 ```
 
 On the phone: pick a GGUF file, pick a folder under Documents or Download, then ask for a
-page. For `run_command` to do anything, Termux must be installed, Kiln must hold
-`com.termux.permission.RUN_COMMAND` (Android Settings > Apps > Kiln > Permissions >
+page. For `run_command` to do anything, Termux must be installed, Geto must hold
+`com.termux.permission.RUN_COMMAND` (Android Settings > Apps > Geto > Permissions >
 Additional permissions), and `~/.termux/termux.properties` must contain
 `allow-external-apps=true`.
 
@@ -24,7 +24,7 @@ Additional permissions), and `~/.termux/termux.properties` must contain
 - `MainActivity` hosts `ChatScreen`, which drives `ChatViewModel`. The ViewModel owns the
   object graph by hand: `NativeLlama`, `TermuxShell`, the chosen `Project` and its `Preview`.
 - Picking a model copies it into `filesDir/models/` and loads it with llama.cpp
-  (`NativeLlama.load`, JNI in `app/src/main/cpp/kiln_jni.cpp`).
+  (`NativeLlama.load`, JNI in `app/src/main/cpp/geto_jni.cpp`).
 - Picking a folder takes a persisted Storage Access Framework grant (`SafProject`).
 - Sending a message starts `Agent.turn` (`agent/Agent.kt`): render the messages, generate,
   read one tool call, approve if the tool asks, run it, append the result, repeat up to 12
@@ -34,7 +34,7 @@ Additional permissions), and `~/.termux/termux.properties` must contain
   model.
 - `preview` starts `PreviewServer` on a random loopback port and opens the page in a Compose
   dialog with a WebView. Later saves under the folder reload the page because an injected
-  script polls `/__kiln/version` and reloads when the folder fingerprint changes.
+  script polls `/__geto/version` and reloads when the folder fingerprint changes.
 
 ```mermaid
 flowchart TD
@@ -124,7 +124,7 @@ document id to a real path for Termux: `primary:...` to `/storage/emulated/0/...
 
 `PreviewServer` binds 127.0.0.1 only and resolves every request path through the project, so
 `..` is refused with 403. HTML responses get a small script injected before `</body>` that
-polls `/__kiln/version` and reloads when `Project.fingerprint()` changes. The fingerprint
+polls `/__geto/version` and reloads when `Project.fingerprint()` changes. The fingerprint
 skips `node_modules` and `.git` and stops at depth 4.
 
 ## Settings and constants
@@ -156,7 +156,7 @@ There is no settings screen yet. The values are constants in the code:
 ## Files it reads and writes
 
 - `filesDir/models/<name>.gguf`: the picked model, copied on selection.
-- SharedPreferences `kiln`: `model` (absolute path in `filesDir/models`) and `folder` (tree
+- SharedPreferences `geto`: `model` (absolute path in `filesDir/models`) and `folder` (tree
   URI string).
 - The user-chosen folder through the SAF grant.
 - `app/src/main/cpp/llama.cpp`: git submodule pinned to `v0.8.0` (`8642541b`).
@@ -167,8 +167,8 @@ There is no settings screen yet. The values are constants in the code:
 
 - `./gradlew :app:testDebugUnitTest`: 70 JVM tests across `ProtocolTest`, `AgentTest`,
   `ToolsTest`, `TermuxShellTest`, `ProjectTest`, `PreviewServerTest`.
-- `./gradlew :app:assembleDebug`: builds `lib/arm64-v8a/libkiln.so` (llama.cpp v0.8.0 +
-  `kiln_jni.cpp`).
+- `./gradlew :app:assembleDebug`: builds `lib/arm64-v8a/libgeto.so` (llama.cpp v0.8.0 +
+  `geto_jni.cpp`).
 - Emulator smoke on Android 37 (arm64-v8a): launches, picks model and folder, writes a page
   through the protocol, renders it in the preview WebView, and shows the approval card for
   `run_command`. Details in `docs/research/2026-12-23-first-smoke.md`.

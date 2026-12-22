@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(kiln LANGUAGES C CXX)
+project(geto LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -14,5 +14,5 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
 add_subdirectory(llama.cpp)
 
-add_library(kiln SHARED kiln_jni.cpp)
-target_link_libraries(kiln llama android log)
+add_library(geto SHARED geto_jni.cpp)
+target_link_libraries(geto llama android log)

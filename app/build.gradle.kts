@@ -7,12 +7,12 @@ plugins {
 }
 
 android {
-    namespace = "io.github.alpharomercoma.kiln"
+    namespace = "io.github.alpharomercoma.geto"
     compileSdk = 37
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
-        applicationId = "io.github.alpharomercoma.kiln"
+        applicationId = "io.github.alpharomercoma.geto"
         minSdk = 29
         targetSdk = 36
         versionCode = 1
