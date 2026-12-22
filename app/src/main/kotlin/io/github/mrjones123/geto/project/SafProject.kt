@@ -93,6 +93,12 @@ class SafProject(private val context: Context, private val tree: Uri) : Project 
         if (!file.exists()) throw ProjectException("Could not write \"$path\".")
     }
 
+    override fun delete(path: String) {
+        val file = walk(path) ?: throw ProjectException("There is no file called \"$path\".")
+        if (file.isDirectory) throw ProjectException("\"$path\" is a folder, not a file.")
+        if (!file.delete()) throw ProjectException("Could not delete \"$path\".")
+    }
+
     override fun exists(path: String): Boolean = walk(path)?.exists() == true
 
     override fun isDirectory(path: String): Boolean = walk(path)?.isDirectory == true

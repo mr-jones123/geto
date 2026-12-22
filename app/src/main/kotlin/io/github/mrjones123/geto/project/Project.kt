@@ -18,6 +18,7 @@ interface Project {
     fun list(path: String): List<ProjectFile>
     fun read(path: String): String
     fun write(path: String, text: String)
+    fun delete(path: String)
     fun exists(path: String): Boolean
     fun isDirectory(path: String): Boolean
 
@@ -131,6 +132,12 @@ class DirectoryProject(private val root: File) : Project {
         if (projectSegments(path).isNullOrEmpty()) throw ProjectException("A file needs a name.")
         file.parentFile?.mkdirs()
         file.writeText(text)
+    }
+
+    override fun delete(path: String) {
+        val file = resolve(path)
+        if (!file.isFile) throw ProjectException("There is no file called \"$path\".")
+        if (!file.delete()) throw ProjectException("Could not delete \"$path\".")
     }
 
     override fun exists(path: String): Boolean = resolve(path).exists()

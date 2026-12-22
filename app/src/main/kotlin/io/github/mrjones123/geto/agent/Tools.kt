@@ -3,21 +3,21 @@ package io.github.mrjones123.geto.agent
 import io.github.mrjones123.geto.preview.Preview
 import io.github.mrjones123.geto.project.Project
 import io.github.mrjones123.geto.project.ProjectException
+import io.github.mrjones123.geto.project.ProjectFile
 import io.github.mrjones123.geto.project.projectSegments
 import io.github.mrjones123.geto.shell.Shell
 import io.github.mrjones123.geto.shell.ShellResult
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 /** Lists what is in the project folder. */
 class ListFilesTool(private val project: Project) : Tool {
-    override val name = "list_files"
-    override val description = "Lists the files and folders in the project folder."
-    override val parameters = "{\"path\": \"string, optional subfolder; empty for the whole project\"}"
+    override val spec = ToolSpec(
+        name = "list_files",
+        summary = "Lists the files and folders in the project folder.",
+        args = listOf(ArgSpec("path", ArgType.LINE, required = false, note = "optional subfolder")),
+    )
 
-    override suspend fun run(args: JsonObject): ToolResult {
-        val path = args.str("path").orEmpty()
+    override suspend fun run(args: Map<String, String>): ToolResult {
+        val path = args["path"].orEmpty()
         return try {
             val entries = project.list(path)
             if (entries.isEmpty()) return ToolResult("The folder \"${path.ifEmpty { "project" }}\" is empty.")
@@ -35,19 +35,23 @@ class ListFilesTool(private val project: Project) : Tool {
 
 /** Reads one text file, a window of lines at a time. */
 class ReadFileTool(private val project: Project) : Tool {
-    override val name = "read_file"
-    override val description = "Reads one text file in the project folder."
-    override val parameters =
-        "{\"path\": \"string, e.g. index.html\", \"offset\": \"integer, optional first line, default 1\", " +
-            "\"limit\": \"integer, optional number of lines, default 200\"}"
+    override val spec = ToolSpec(
+        name = "read_file",
+        summary = "Reads one text file in the project folder.",
+        args = listOf(
+            ArgSpec("path", ArgType.LINE, required = true, note = "e.g. index.html"),
+            ArgSpec("offset", ArgType.INTEGER, required = false, note = "first line, default 1"),
+            ArgSpec("limit", ArgType.INTEGER, required = false, note = "line count, default 200"),
+        ),
+    )
 
-    override suspend fun run(args: JsonObject): ToolResult {
-        val path = args.str("path") ?: return ToolResult("read_file needs a path.", ok = false)
+    override suspend fun run(args: Map<String, String>): ToolResult {
+        val path = args["path"] ?: return ToolResult("read_file needs a path.", ok = false)
         return try {
             val content = project.read(path)
             val lines = content.split("\n")
-            val offset = (args.int("offset") ?: 1).coerceAtLeast(1)
-            val limit = (args.int("limit") ?: 200).coerceIn(1, 2000)
+            val offset = (args["offset"]?.toIntOrNull() ?: 1).coerceAtLeast(1)
+            val limit = (args["limit"]?.toIntOrNull() ?: 200).coerceIn(1, 2000)
             val from = offset - 1
             if (from >= lines.size) return ToolResult("There are only ${lines.size} lines in $path.")
             val slice = lines.subList(from, minOf(lines.size, from + limit))
@@ -61,14 +65,18 @@ class ReadFileTool(private val project: Project) : Tool {
 
 /** Writes one text file whole, creating folders as needed. */
 class WriteFileTool(private val project: Project) : Tool {
-    override val name = "write_file"
-    override val description =
-        "Writes a text file in the project folder, creating folders as needed. The whole file is replaced."
-    override val parameters = "{\"path\": \"string, e.g. index.html\", \"content\": \"string, the whole file\"}"
+    override val spec = ToolSpec(
+        name = "write_file",
+        summary = "Writes a text file in the project folder, creating folders as needed. Replaces the whole file.",
+        args = listOf(
+            ArgSpec("path", ArgType.LINE, required = true, note = "e.g. index.html"),
+            ArgSpec("content", ArgType.TEXT, required = true, note = "the whole file"),
+        ),
+    )
 
-    override suspend fun run(args: JsonObject): ToolResult {
-        val path = args.str("path") ?: return ToolResult("write_file needs a path.", ok = false)
-        val content = (args["content"] as? JsonPrimitive)?.contentOrNull ?: ""
+    override suspend fun run(args: Map<String, String>): ToolResult {
+        val path = args["path"] ?: return ToolResult("write_file needs a path.", ok = false)
+        val content = args["content"].orEmpty()
         return try {
             project.write(path, content)
             ToolResult("Saved $path (${content.length} characters).")
@@ -78,35 +86,125 @@ class WriteFileTool(private val project: Project) : Tool {
     }
 }
 
+/** Deletes one file in the project folder. */
+class DeleteFileTool(private val project: Project) : Tool {
+    override val spec = ToolSpec(
+        name = "delete_file",
+        summary = "Deletes a file in the project folder.",
+        args = listOf(ArgSpec("path", ArgType.LINE, required = true, note = "the file to remove")),
+    )
+
+    override suspend fun run(args: Map<String, String>): ToolResult {
+        val path = args["path"] ?: return ToolResult("delete_file needs a path.", ok = false)
+        return try {
+            project.delete(path)
+            ToolResult("Deleted $path.")
+        } catch (e: ProjectException) {
+            ToolResult(e.message ?: "Could not delete $path.", ok = false)
+        }
+    }
+}
+
+/** Finds a text across the project files and prints the matching lines. */
+class SearchFilesTool(private val project: Project) : Tool {
+    override val spec = ToolSpec(
+        name = "search_files",
+        summary = "Finds a text in the files of the project folder. Prints matching lines as path:line: text.",
+        args = listOf(
+            ArgSpec("query", ArgType.LINE, required = true, note = "the text to find"),
+            ArgSpec("path", ArgType.LINE, required = false, note = "optional subfolder"),
+        ),
+    )
+
+    override suspend fun run(args: Map<String, String>): ToolResult {
+        val query = args["query"]?.trim().orEmpty()
+        if (query.isEmpty()) return ToolResult("search_files needs a query.", ok = false)
+        val root = args["path"].orEmpty()
+        if (projectSegments(root) == null) {
+            return ToolResult("\"$root\" is not a path inside the project folder.", ok = false)
+        }
+        if (root.isNotEmpty() && !project.isDirectory(root)) {
+            return ToolResult("There is no folder called \"$root\".", ok = false)
+        }
+        return try {
+            val files = mutableListOf<ProjectFile>()
+            collect(root, files, 0)
+            val hits = mutableListOf<String>()
+            for (file in files) {
+                if (hits.size >= MAX_HITS) break
+                if (file.sizeBytes > MAX_FILE_BYTES) continue
+                val text = runCatching { project.read(file.path) }.getOrNull() ?: continue
+                for ((index, line) in text.lineSequence().withIndex()) {
+                    if (line.contains(query, ignoreCase = true)) {
+                        hits += "${file.path}:${index + 1}: ${line.trim().take(200)}"
+                        if (hits.size >= MAX_HITS) break
+                    }
+                }
+            }
+            if (hits.isEmpty()) return ToolResult("No file contains \"$query\".")
+            val more = if (hits.size >= MAX_HITS) "\n(more matches not shown)" else ""
+            ToolResult(hits.joinToString("\n") + more)
+        } catch (e: ProjectException) {
+            ToolResult(e.message ?: "Could not search.", ok = false)
+        }
+    }
+
+    private fun collect(path: String, out: MutableList<ProjectFile>, depth: Int) {
+        if (depth > 6) return
+        val entries = try {
+            project.list(path)
+        } catch (e: ProjectException) {
+            return
+        }
+        for (entry in entries) {
+            if (entry.isDirectory) {
+                if (entry.path.substringAfterLast('/') in SKIP) continue
+                collect(entry.path, out, depth + 1)
+            } else {
+                out += entry
+            }
+        }
+    }
+
+    companion object {
+        private val SKIP = setOf("node_modules", ".git")
+        private const val MAX_HITS = 40
+        private const val MAX_FILE_BYTES = 300_000L
+    }
+}
+
 /** Runs one command in Termux inside the project folder. Always asks the user first. */
 class RunCommandTool(private val project: Project, private val shell: Shell) : Tool {
-    override val name = "run_command"
-    override val description =
-        "Runs one shell command in Termux on this phone, inside the project folder. Use it for npm, " +
+    override val spec = ToolSpec(
+        name = "run_command",
+        summary = "Runs one shell command in Termux on this phone, inside the project folder. Use it for npm, " +
             "npx, node, python, vite, astro or git. Commands must be non-interactive: no prompts, " +
-            "editors, or servers left in the foreground. After a build, call preview on the built page."
-    override val parameters =
-        "{\"command\": \"string, the shell command\", \"workdir\": \"string, optional subfolder of the project\", " +
-            "\"timeout_seconds\": \"integer, optional, default 120, max 600\"}"
+            "editors, or servers left in the foreground. After a build, call preview on the built page.",
+        args = listOf(
+            ArgSpec("command", ArgType.LINE, required = true, note = "the shell command"),
+            ArgSpec("workdir", ArgType.LINE, required = false, note = "optional subfolder of the project"),
+            ArgSpec("timeout_seconds", ArgType.INTEGER, required = false, note = "default 120, max 600"),
+        ),
+    )
 
     override val asks = true
 
-    override suspend fun run(args: JsonObject): ToolResult {
-        val command = args.str("command")?.trim().orEmpty()
+    override suspend fun run(args: Map<String, String>): ToolResult {
+        val command = args["command"]?.trim().orEmpty()
         if (command.isEmpty()) return ToolResult("run_command needs a command.", ok = false)
         val root = project.realPath() ?: return ToolResult(
             "The project folder is not on this phone's storage (for example it is in a cloud " +
                 "provider), so Termux cannot reach it. Pick a folder under Documents or Download.",
             ok = false,
         )
-        val workdirArg = args.str("workdir").orEmpty()
+        val workdirArg = args["workdir"].orEmpty()
         val segments = projectSegments(workdirArg)
             ?: return ToolResult("\"$workdirArg\" is not a path inside the project folder.", ok = false)
         if (segments.isNotEmpty() && !project.isDirectory(segments.joinToString("/"))) {
             return ToolResult("There is no folder called \"$workdirArg\" in the project.", ok = false)
         }
         val workdir = if (segments.isEmpty()) root else root + "/" + segments.joinToString("/")
-        val timeout = (args.int("timeout_seconds") ?: DEFAULT_TIMEOUT).coerceIn(1, MAX_TIMEOUT)
+        val timeout = (args["timeout_seconds"]?.toIntOrNull() ?: DEFAULT_TIMEOUT).coerceIn(1, MAX_TIMEOUT)
         return formatShell(shell.run(command, workdir, timeout), timeout)
     }
 
@@ -142,13 +240,14 @@ internal fun truncateMiddle(text: String, max: Int): String {
 
 /** Shows a page of the project to the user, live. */
 class PreviewTool(private val project: Project, private val preview: Preview) : Tool {
-    override val name = "preview"
-    override val description = "Shows a page of the project to the user in the app. Later saves reload it."
-    override val parameters =
-        "{\"path\": \"string, the html file relative to the project, e.g. index.html\"}"
+    override val spec = ToolSpec(
+        name = "preview",
+        summary = "Shows a page of the project to the user in the app. Later saves reload it.",
+        args = listOf(ArgSpec("path", ArgType.LINE, required = true, note = "e.g. index.html")),
+    )
 
-    override suspend fun run(args: JsonObject): ToolResult {
-        val path = args.str("path") ?: "index.html"
+    override suspend fun run(args: Map<String, String>): ToolResult {
+        val path = args["path"] ?: return ToolResult("preview needs a path, for example index.html.", ok = false)
         return try {
             ToolResult(preview.show(path))
         } catch (e: ProjectException) {

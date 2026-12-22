@@ -4,25 +4,20 @@ import com.google.common.truth.Truth.assertThat
 import io.github.mrjones123.geto.preview.Preview
 import io.github.mrjones123.geto.project.DirectoryProject
 import io.github.mrjones123.geto.project.Project
-import io.github.mrjones123.geto.project.ProjectException
 import io.github.mrjones123.geto.shell.Shell
 import io.github.mrjones123.geto.shell.ShellResult
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 private class FakeShell(
     var result: ShellResult = ShellResult("ok", "", 0, null),
-    var installedFlag: Boolean = true,
 ) : Shell {
     var lastCommand: String? = null
     var lastWorkdir: String? = null
     var lastTimeout: Int? = null
-    override val installed: Boolean get() = installedFlag
+    override val installed: Boolean get() = true
     override fun permissionGranted(): Boolean = true
     override suspend fun run(command: String, workdir: String, timeoutSeconds: Int): ShellResult {
         lastCommand = command
@@ -32,8 +27,7 @@ private class FakeShell(
     }
 }
 
-private fun args(vararg pairs: Pair<String, String>): JsonObject =
-    buildJsonObject { pairs.forEach { (k, v) -> put(k, JsonPrimitive(v)) } }
+private fun args(vararg pairs: Pair<String, String>): Map<String, String> = pairs.toMap()
 
 class ToolsTest {
     @get:Rule
@@ -73,15 +67,64 @@ class ToolsTest {
     @Test
     fun `write_file saves the whole content and creates folders`() = runTest {
         val project = project()
-        val result = WriteFileTool(project).run(args("path" to "site/index.html", "content" to "<h1>hi</h1>"))
+        val result = WriteFileTool(project).run(args("path" to "site/index.html", "content" to "<h1 class=\"hi\">hi</h1>"))
         assertThat(result.ok).isTrue()
-        assertThat(project.read("site/index.html")).isEqualTo("<h1>hi</h1>")
+        assertThat(project.read("site/index.html")).isEqualTo("<h1 class=\"hi\">hi</h1>")
     }
 
     @Test
     fun `write_file refuses a path that leaves the folder`() = runTest {
         val result = WriteFileTool(project()).run(args("path" to "../evil.txt", "content" to "x"))
         assertThat(result.ok).isFalse()
+    }
+
+    @Test
+    fun `delete_file removes a file and refuses a missing one`() = runTest {
+        val project = project()
+        project.write("old.html", "x")
+        val deleted = DeleteFileTool(project).run(args("path" to "old.html"))
+        assertThat(deleted.ok).isTrue()
+        assertThat(project.exists("old.html")).isFalse()
+        val missing = DeleteFileTool(project).run(args("path" to "old.html"))
+        assertThat(missing.ok).isFalse()
+        assertThat(missing.text).contains("no file")
+    }
+
+    @Test
+    fun `search_files prints path, line and text`() = runTest {
+        val project = project()
+        project.write("index.html", "<h1>Hello</h1>\n<p>hello world</p>")
+        project.write("css/a.css", "h1 { color: red; }")
+        val result = SearchFilesTool(project).run(args("query" to "hello"))
+        assertThat(result.ok).isTrue()
+        assertThat(result.text).contains("index.html:1: <h1>Hello</h1>")
+        assertThat(result.text).contains("index.html:2: <p>hello world</p>")
+        assertThat(result.text).doesNotContain("a.css")
+    }
+
+    @Test
+    fun `search_files says when nothing matches`() = runTest {
+        val project = project()
+        project.write("index.html", "nothing here")
+        val result = SearchFilesTool(project).run(args("query" to "zzz"))
+        assertThat(result.ok).isTrue()
+        assertThat(result.text).contains("No file contains")
+    }
+
+    @Test
+    fun `search_files refuses a path outside the project`() = runTest {
+        val result = SearchFilesTool(project()).run(args("query" to "x", "path" to "../.."))
+        assertThat(result.ok).isFalse()
+    }
+
+    @Test
+    fun `search_files skips node_modules`() = runTest {
+        val project = project()
+        project.write("node_modules/pkg/index.js", "needle")
+        project.write("index.html", "needle")
+        val result = SearchFilesTool(project).run(args("query" to "needle"))
+        assertThat(result.text).contains("index.html")
+        assertThat(result.text).doesNotContain("node_modules")
     }
 
     @Test

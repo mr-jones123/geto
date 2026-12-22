@@ -9,7 +9,7 @@ preview WebView. All of it lives in `app/` at package `io.github.mrjones123.geto
 
 ```sh
 export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
-./gradlew :app:testDebugUnitTest     # 70 JVM tests, no device needed
+./gradlew :app:testDebugUnitTest     # 95 JVM tests, no device needed
 ./gradlew :app:assembleDebug         # debug APK with lib/arm64-v8a/libgeto.so
 ```
 
@@ -56,20 +56,27 @@ flowchart TD
 
 ## The tool protocol
 
-The system prompt in `agent/Prompt.kt` tells the model to answer either in prose or with
-exactly one fenced block:
+The envelope is defined in `docs/tool-call-schema.md`. The system prompt in `agent/Prompt.kt`
+tells the model to answer in prose, or with exactly one `<tool>` block:
 
-````
-```tool
-{"name": "write_file", "args": {"path": "index.html", "content": "..."}}
 ```
-````
+<tool name="write_file">
+<param name="path">index.html</param>
+<param name="content">
+<!DOCTYPE html>
+...
+</param>
+</tool>
+```
 
-`Protocol.parse` reads the first block and classifies the reply as `Parsed.None`,
-`Parsed.Call` or `Parsed.Broken`. `Protocol.repair` fixes the two slips small models make
-most: a literal newline or tab inside a JSON string, and a trailing comma before `}` or `]`.
-It also accepts `args` as a JSON string or as top-level keys. A broken block is fed back to
-the model with the reason and the turn continues. There is no dependency on any model
+`Protocol.parse(reply, specs)` reads the first block and classifies the reply as
+`Parsed.None`, `Parsed.Call` or `Parsed.Broken`. Tags rather than JSON because `write_file`'s
+content is a whole page: quotes and newlines need no escaping. Each tool declares a
+`ToolSpec(name, summary, args)` with typed arguments (`LINE`, `TEXT`, `INTEGER`); the prompt
+renders that catalogue and the parser checks required arguments and integer types against
+the same spec. A broken block is fed back to the model with the reason and the turn
+continues. Tool results go back as a user message
+`<tool_result name="..." ok="false">text</tool_result>`. There is no dependency on any model
 template supporting a tool-calling dialect: chat templates are applied in C++ with
 `llama_chat_apply_template`, and `chatMl` in `llm/NativeLlama.kt` is the fallback when the
 model's template is not recognised.
@@ -81,6 +88,8 @@ model's template is not recognised.
 | `list_files` | `path` optional, relative to the project | no |
 | `read_file` | `path`, `offset` lines (default 1), `limit` lines (default 200, max 2000) | no |
 | `write_file` | `path`, `content` (whole file; parent folders created) | no |
+| `delete_file` | `path` | no |
+| `search_files` | `query`, `path` optional subfolder; prints `path:line: text`, skips `node_modules` and `.git` | no |
 | `run_command` | `command`, `workdir` optional subfolder, `timeout_seconds` default 120, clamped to 1..600 | yes, every call |
 | `preview` | `path` to an HTML file in the project | no |
 
@@ -91,6 +100,16 @@ colon, a backslash or an over-long path is refused rather than repaired.
 at 6000 characters by keeping the first 4000 and the last 2000 with a note of how many were
 cut. Exit code 124 is reported as the command being stopped at its timeout. A non-zero exit
 is a failed tool result but the text still goes back to the model.
+
+## Model download
+
+`hub/Hf.kt` lists a Hugging Face repository's GGUF files (`/api/models/<repo>/tree/main?recursive=true`,
+size from `lfs.size` when present) and builds the download URL. `hub/HfDownloader.kt`
+downloads one into `filesDir/models` in 64 KB blocks, resuming a `.part` file with a
+`Range` header (a 200 response rewrites the part from zero), reporting progress, and
+cancelling via `Call.cancel()`; the target is the path's basename only. `ui/HubDialog.kt` is
+the "Hugging Face" chip's dialog: repo field, List, file rows with size, progress bar and
+Cancel. Public repositories only; no token.
 
 ## The Termux contract
 
@@ -165,8 +184,9 @@ There is no settings screen yet. The values are constants in the code:
 
 ## Checks
 
-- `./gradlew :app:testDebugUnitTest`: 70 JVM tests across `ProtocolTest`, `AgentTest`,
-  `ToolsTest`, `TermuxShellTest`, `ProjectTest`, `PreviewServerTest`.
+- `./gradlew :app:testDebugUnitTest`: 95 JVM tests across `ProtocolTest`, `AgentTest`,
+  `PromptTest`, `ToolsTest`, `TermuxShellTest`, `ProjectTest`, `PreviewServerTest`, `HfTest`,
+  `HfDownloaderTest`.
 - `./gradlew :app:assembleDebug`: builds `lib/arm64-v8a/libgeto.so` (llama.cpp v0.8.0 +
   `geto_jni.cpp`).
 - Emulator smoke on Android 37 (arm64-v8a): launches, picks model and folder, writes a page

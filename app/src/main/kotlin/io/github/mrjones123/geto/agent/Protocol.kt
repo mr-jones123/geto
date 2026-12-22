@@ -1,20 +1,11 @@
 package io.github.mrjones123.geto.agent
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
-
-/** One thing the model asked a tool to do. */
-data class ToolCall(val name: String, val args: JsonObject)
-
 /** What a reply turned out to contain. */
 sealed interface Parsed {
-    /** The reply asked for a tool, and the call is well formed enough to run. */
+    /** The reply asked for a tool, and its arguments passed the spec. */
     data class Call(val call: ToolCall) : Parsed
 
-    /** The reply had a tool block, but nothing in it could be read as a call. */
+    /** The reply had a tool block, but it could not be read or did not fit the tool. */
     data class Broken(val reason: String) : Parsed
 
     /** No tool block: the reply is prose for the user. */
@@ -22,80 +13,95 @@ sealed interface Parsed {
 }
 
 /**
- * The tool-call protocol.
+ * The tool-call envelope: one `<tool name="...">` block with `<param name="...">` children.
  *
- * Ours rather than the chat template's, because a 3B model's template may have no tool
- * dialect at all, and the ones that do disagree with each other. A fenced block with one JSON
- * object works on any model that can be told the format, and is cheap to repair when a small
- * model leaves a newline inside a string or a trailing comma before the brace.
+ * Tags rather than JSON because the argument that matters most, write_file's content, is a
+ * whole page: quotes and newlines in it need no escaping here, which is where a 3B model
+ * reliably breaks in a JSON string. Lenient about quotes and spacing around attributes;
+ * strict about a missing name, a missing required argument and an integer that is not one.
  */
 object Protocol {
-    private const val FENCE = "```tool"
+    private val OPEN_TOOL = Regex("<tool\\b([^>]*)>")
+    private val OPEN_PARAM = Regex("<param\\b([^>]*)>")
+    private val ATTR = Regex("([A-Za-z_][A-Za-z0-9_-]*)\\s*=\\s*(\"([^\"]*)\"|'([^']*)'|([^\\s>]+))")
+    private val INTEGER = Regex("[+-]?\\d+")
+    private const val CLOSE_TOOL = "</tool>"
+    private const val CLOSE_PARAM = "</param>"
 
-    private val json = Json { isLenient = true; ignoreUnknownKeys = true }
+    fun parse(reply: String, specs: List<ToolSpec>): Parsed {
+        val open = OPEN_TOOL.find(reply) ?: return Parsed.None
+        val innerStart = open.range.last + 1
+        val close = reply.indexOf(CLOSE_TOOL, innerStart)
+        val body = if (close >= 0) reply.substring(innerStart, close) else reply.substring(innerStart)
+        val name = attributes(open.groupValues[1])["name"]
+            ?: return Parsed.Broken("The <tool> tag has no name attribute.")
+        val spec = specs.firstOrNull { it.name == name }
 
-    fun parse(reply: String): Parsed {
-        val start = reply.indexOf(FENCE)
-        if (start < 0) return Parsed.None
-        val body = reply.substring(start + FENCE.length)
-            .removePrefix("\r").removePrefix("\n")
-        val end = body.indexOf("```")
-        val raw = (if (end >= 0) body.substring(0, end) else body).trim()
-        if (raw.isEmpty()) return Parsed.Broken("The tool block was empty.")
-        val fixed = repair(raw)
-        val element = runCatching { json.parseToJsonElement(fixed) }.getOrNull()
-        val obj = element as? JsonObject
-            ?: return Parsed.Broken("The tool block was not a JSON object: $raw")
-        val name = obj.str("name") ?: obj.str("tool")
-            ?: return Parsed.Broken("The tool block has no \"name\" field.")
-        val argsElement = obj["args"] ?: obj["arguments"] ?: obj["parameters"]
-        val args: JsonObject = when (argsElement) {
-            null -> JsonObject(obj.filterKeys { it != "name" && it != "tool" })
-            is JsonObject -> argsElement
-            is JsonPrimitive -> {
-                val inner = argsElement.contentOrNull.orEmpty()
-                if (inner.isBlank()) JsonObject(emptyMap())
-                else runCatching { json.parseToJsonElement(repair(inner)) as? JsonObject }.getOrNull()
-                    ?: return Parsed.Broken("The \"args\" field of $name was not a JSON object.")
+        val args = linkedMapOf<String, String>()
+        var position = 0
+        while (true) {
+            val param = OPEN_PARAM.find(body, position) ?: break
+            val key = attributes(param.groupValues[1])["name"]
+                ?: return Parsed.Broken("A <param> tag has no name attribute.")
+            val valueStart = param.range.last + 1
+            val end = body.indexOf(CLOSE_PARAM, valueStart)
+            val declared = spec?.args?.firstOrNull { it.name == key }
+            if (end < 0) {
+                // an unclosed parameter runs to the end of the block; only a TEXT value can
+                args[key] = clean(body.substring(valueStart))
+                position = body.length
+                if (declared != null && declared.type != ArgType.TEXT) {
+                    return Parsed.Broken("The value of \"$key\" is missing its </param>.")
+                }
+                break
             }
-            else -> return Parsed.Broken("The \"args\" field of $name was not a JSON object.")
+            args[key] = clean(body.substring(valueStart, end))
+            position = end + CLOSE_PARAM.length
+        }
+
+        if (spec == null) return Parsed.Call(ToolCall(name, args))
+        for (arg in spec.args) {
+            val value = args[arg.name]
+            if (value == null) {
+                if (arg.required) {
+                    return Parsed.Broken("The tool $name needs the argument \"${arg.name}\".")
+                }
+                continue
+            }
+            val trimmed = value.trim()
+            when (arg.type) {
+                ArgType.INTEGER -> if (!INTEGER.matches(trimmed)) {
+                    return Parsed.Broken("\"${arg.name}\" must be an integer, got \"$trimmed\".")
+                }
+                ArgType.LINE -> if (value.contains('\n')) {
+                    return Parsed.Broken("\"${arg.name}\" must be on one line.")
+                }
+                ArgType.TEXT -> Unit
+            }
+            args[arg.name] = trimmed.takeIf { arg.type != ArgType.TEXT } ?: value
         }
         return Parsed.Call(ToolCall(name, args))
     }
 
-    /**
-     * Fixes the two things small models leave in JSON most often: a literal newline or tab
-     * inside a string, and a comma before a closing brace or bracket.
-     */
-    internal fun repair(text: String): String {
-        val out = StringBuilder(text.length + 16)
-        var inString = false
-        var escaped = false
-        for (ch in text) {
-            if (inString) {
-                when {
-                    escaped -> { out.append(ch); escaped = false }
-                    ch == '\\' -> { out.append(ch); escaped = true }
-                    ch == '"' -> { out.append(ch); inString = false }
-                    ch == '\n' -> out.append("\\n")
-                    ch == '\r' -> {}
-                    ch == '\t' -> out.append("\\t")
-                    ch < ' ' -> out.append("\\u%04x".format(ch.code))
-                    else -> out.append(ch)
-                }
-            } else {
-                when (ch) {
-                    '"' -> { inString = true; out.append(ch) }
-                    else -> out.append(ch)
-                }
+    /** One newline after the opening tag and the one before the closing tag are formatting. */
+    private fun clean(raw: String): String {
+        var value = raw
+        if (value.startsWith("\r\n")) value = value.substring(2)
+        else if (value.startsWith("\n")) value = value.substring(1)
+        if (value.endsWith("\r\n")) value = value.substring(0, value.length - 2)
+        else if (value.endsWith("\n")) value = value.substring(0, value.length - 1)
+        return value
+    }
+
+    private fun attributes(text: String): Map<String, String> {
+        val out = linkedMapOf<String, String>()
+        for (match in ATTR.findAll(text)) {
+            val key = match.groupValues[1]
+            val value = match.groupValues[3].ifEmpty {
+                match.groupValues[4].ifEmpty { match.groupValues[5] }
             }
+            out[key] = value
         }
-        return out.toString().replace(Regex(",(\\s*[}\\]])"), "$1")
+        return out
     }
 }
-
-fun JsonObject.str(key: String): String? =
-    (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotEmpty() }
-
-fun JsonObject.int(key: String): Int? =
-    (this[key] as? JsonPrimitive)?.intOrNull

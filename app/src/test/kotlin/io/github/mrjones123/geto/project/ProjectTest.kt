@@ -91,6 +91,20 @@ class ProjectTest {
     }
 
     @Test
+    fun `delete removes a file and refuses a folder or a missing path`() {
+        val root = tmp.newFolder("proj6")
+        val project = DirectoryProject(root)
+        project.write("a.txt", "x")
+        project.write("dir/b.txt", "y")
+        project.delete("a.txt")
+        assertThat(project.exists("a.txt")).isFalse()
+        val folder = runCatching { project.delete("dir") }.exceptionOrNull()
+        assertThat(folder).isInstanceOf(ProjectException::class.java)
+        val missing = runCatching { project.delete("nope.txt") }.exceptionOrNull()
+        assertThat(missing).isInstanceOf(ProjectException::class.java)
+    }
+
+    @Test
     fun `the fingerprint changes when a file is saved`() {
         val project = DirectoryProject(tmp.newFolder("proj5"))
         project.write("index.html", "one")

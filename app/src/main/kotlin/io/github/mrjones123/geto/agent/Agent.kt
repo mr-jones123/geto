@@ -24,6 +24,7 @@ class Agent(
     private val approve: suspend (ToolCall) -> Boolean = { false },
 ) {
     private val system = Prompt.system(tools)
+    private val specs = tools.map { it.spec }
 
     suspend fun turn(history: MutableList<Message>, userText: String): String {
         history += Message(Role.USER, userText)
@@ -34,7 +35,7 @@ class Agent(
                 history += Message(Role.ASSISTANT, reply)
                 return reply
             }
-            when (val parsed = Protocol.parse(reply)) {
+            when (val parsed = Protocol.parse(reply, specs)) {
                 is Parsed.None -> {
                     history += Message(Role.ASSISTANT, reply)
                     return reply
@@ -44,19 +45,19 @@ class Agent(
                     history += Message(
                         Role.USER,
                         "That tool block could not be read: ${parsed.reason} " +
-                            "Reply again with one block like {\"name\":\"list_files\",\"args\":{\"path\":\"\"}}.",
+                            "Reply again with one <tool name=\"list_files\"></tool> block.",
                     )
                 }
                 is Parsed.Call -> {
                     history += Message(Role.ASSISTANT, reply)
                     val call = parsed.call
                     onEvent(AgentEvent.ToolCalled(call))
-                    val tool = tools.firstOrNull { it.name == call.name }
+                    val tool = tools.firstOrNull { it.spec.name == call.name }
                     val declined = tool != null && tool.asks && !approve(call)
                     val result = when {
                         tool == null -> ToolResult(
                             "There is no tool called \"${call.name}\". Tools: " +
-                                tools.joinToString { it.name },
+                                tools.joinToString { it.spec.name },
                             ok = false,
                         )
                         declined -> ToolResult(
@@ -68,7 +69,11 @@ class Agent(
                     }
                     if (declined) onEvent(AgentEvent.Declined(call))
                     else onEvent(AgentEvent.ToolRan(call.name, result))
-                    history += Message(Role.USER, "Tool ${call.name} returned:\n${result.text}")
+                    val flag = if (result.ok) "" else " ok=\"false\""
+                    history += Message(
+                        Role.USER,
+                        "<tool_result name=\"${call.name}\"$flag>\n${result.text}\n</tool_result>",
+                    )
                 }
             }
         }

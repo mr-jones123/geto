@@ -10,11 +10,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.mrjones123.geto.agent.Agent
 import io.github.mrjones123.geto.agent.AgentEvent
+import io.github.mrjones123.geto.agent.DeleteFileTool
 import io.github.mrjones123.geto.agent.ListFilesTool
 import io.github.mrjones123.geto.agent.Message
 import io.github.mrjones123.geto.agent.PreviewTool
 import io.github.mrjones123.geto.agent.ReadFileTool
 import io.github.mrjones123.geto.agent.RunCommandTool
+import io.github.mrjones123.geto.agent.SearchFilesTool
 import io.github.mrjones123.geto.agent.ToolCall
 import io.github.mrjones123.geto.agent.WriteFileTool
 import io.github.mrjones123.geto.hub.Hf
@@ -225,6 +227,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             ListFilesTool(activeProject),
             ReadFileTool(activeProject),
             WriteFileTool(activeProject),
+            DeleteFileTool(activeProject),
+            SearchFilesTool(activeProject),
             RunCommandTool(activeProject, shell),
             PreviewTool(activeProject, activePreview),
         )
