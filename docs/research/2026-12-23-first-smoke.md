@@ -63,3 +63,17 @@ io.github.alpharomercoma.geto/.MainActivity`, then taps driven by `uiautomator d
 - Anything larger than a 1.5B model, and a real chat template other than what the Qwen
   GGUF carried.
 - The app's behaviour when the process is killed mid-turn or the folder grant is revoked.
+
+## After the rename to Geto
+
+The app was renamed from Kiln to Geto (package `io.github.alpharomercoma.geto`, native
+library `libgeto.so`) and the same emulator run was repeated from a clean install:
+Qwen2.5-1.5B-Instruct Q4_K_M loaded, the prompt `Write index.html with heading Hello Geto
+then call preview` produced a `write_file` and a `preview` call, and the WebView rendered
+`Hello Geto`.
+
+That run found one UI bug: with `targetSdk 36` the activity draws edge to edge, and the
+header row sat under the status bar, so a tap at the button's centre (`x=169, y=95`) did
+nothing while `y=130` worked. `ChatScreen` now applies `statusBarsPadding`,
+`navigationBarsPadding` and `imePadding` to its root column, which also keeps the composer
+above the soft keyboard.
