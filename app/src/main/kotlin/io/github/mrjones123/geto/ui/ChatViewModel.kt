@@ -78,6 +78,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val name = displayName(app, uri)
+                    require(name.lowercase().endsWith(".gguf")) {
+                        "That is not a GGUF model file ($name). Pick a file ending in .gguf."
+                    }
                     val dir = File(app.filesDir, "models").apply { mkdirs() }
                     val target = File(dir, name)
                     app.contentResolver.openInputStream(uri)?.use { input ->
