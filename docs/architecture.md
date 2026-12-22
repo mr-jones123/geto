@@ -3,7 +3,7 @@
 Geto is a one-module Android app that runs a local GGUF model through llama.cpp and lets it
 build a website in one folder on the phone. The model reads and writes files in that folder,
 runs commands in Termux with the user's approval for each one, and shows the page in a
-preview WebView. All of it lives in `app/` at package `io.github.alpharomercoma.geto`.
+preview WebView. All of it lives in `app/` at package `io.github.mrjones123.geto`.
 
 ## Quick start
 

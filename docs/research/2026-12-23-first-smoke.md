@@ -20,7 +20,7 @@ phone (none was connected).
   composer with `adb shell input text`.
 
 Commands: `adb install -r app-debug.apk`, `adb shell am start -n
-io.github.alpharomercoma.geto/.MainActivity`, then taps driven by `uiautomator dump` bounds.
+io.github.mrjones123.geto/.MainActivity`, then taps driven by `uiautomator dump` bounds.
 
 ## Findings
 
@@ -43,7 +43,7 @@ io.github.alpharomercoma.geto/.MainActivity`, then taps driven by `uiautomator d
 
 | Step | Result | Where |
 | --- | --- | --- |
-| App launch | `topResumedActivity=io.github.alpharomercoma.geto/.MainActivity` | `dumpsys activity activities` |
+| App launch | `topResumedActivity=io.github.mrjones123.geto/.MainActivity` | `dumpsys activity activities` |
 | Model load | header showed `Model: geto-test.gguf` | `uiautomator dump` |
 | Folder grant | header showed `Folder: Documents` | `uiautomator dump` |
 | Protocol call 1 | `write_file {"path":"index.html", ...}` row, then `Saved index.html (98 characters).` | `uiautomator dump` |
@@ -66,7 +66,7 @@ io.github.alpharomercoma.geto/.MainActivity`, then taps driven by `uiautomator d
 
 ## After the rename to Geto
 
-The app was renamed from Kiln to Geto (package `io.github.alpharomercoma.geto`, native
+The app was renamed from Kiln to Geto (package `io.github.mrjones123.geto`, native
 library `libgeto.so`) and the same emulator run was repeated from a clean install:
 Qwen2.5-1.5B-Instruct Q4_K_M loaded, the prompt `Write index.html with heading Hello Geto
 then call preview` produced a `write_file` and a `preview` call, and the WebView rendered

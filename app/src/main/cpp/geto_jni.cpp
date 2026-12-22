@@ -97,7 +97,7 @@ jstring toJava(JNIEnv * env, const std::string & s) {
 } // namespace
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_io_github_alpharomercoma_geto_llm_NativeLlama_nativeLoad(
+Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
         JNIEnv * env, jobject /*thiz*/, jstring path, jint nCtx, jint nThreads) {
     static std::once_flag once;
     std::call_once(once, []() { llama_backend_init(); });
@@ -135,7 +135,7 @@ Java_io_github_alpharomercoma_geto_llm_NativeLlama_nativeLoad(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_io_github_alpharomercoma_geto_llm_NativeLlama_nativeFree(
+Java_io_github_mrjones123_geto_llm_NativeLlama_nativeFree(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
     auto * s = reinterpret_cast<Session *>(handle);
     if (s == nullptr) return;
@@ -146,7 +146,7 @@ Java_io_github_alpharomercoma_geto_llm_NativeLlama_nativeFree(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_io_github_alpharomercoma_geto_llm_NativeLlama_nativeCancel(
+Java_io_github_mrjones123_geto_llm_NativeLlama_nativeCancel(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
     auto * s = reinterpret_cast<Session *>(handle);
     if (s != nullptr) s->cancel.store(true);
@@ -157,7 +157,7 @@ Java_io_github_alpharomercoma_geto_llm_NativeLlama_nativeCancel(
  * llama.cpp did not recognise the template and the caller should use its own fallback.
  */
 extern "C" JNIEXPORT jstring JNICALL
-Java_io_github_alpharomercoma_geto_llm_NativeLlama_nativeRender(
+Java_io_github_mrjones123_geto_llm_NativeLlama_nativeRender(
         JNIEnv * env, jobject /*thiz*/, jlong handle, jobjectArray roles, jobjectArray contents) {
     auto * s = reinterpret_cast<Session *>(handle);
     if (s == nullptr || s->model == nullptr) return toJava(env, "");
@@ -204,7 +204,7 @@ Java_io_github_alpharomercoma_geto_llm_NativeLlama_nativeRender(
  * the conversation only pays for the new part.
  */
 extern "C" JNIEXPORT jstring JNICALL
-Java_io_github_alpharomercoma_geto_llm_NativeLlama_nativeGenerate(
+Java_io_github_mrjones123_geto_llm_NativeLlama_nativeGenerate(
         JNIEnv * env, jobject /*thiz*/, jlong handle, jstring prompt, jint maxTokens, jobject sink) {
     auto * s = reinterpret_cast<Session *>(handle);
     if (s == nullptr || s->ctx == nullptr) return toJava(env, "Error: no model is loaded.");
