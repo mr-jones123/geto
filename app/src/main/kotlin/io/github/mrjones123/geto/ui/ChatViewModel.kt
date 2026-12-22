@@ -17,6 +17,10 @@ import io.github.mrjones123.geto.agent.ReadFileTool
 import io.github.mrjones123.geto.agent.RunCommandTool
 import io.github.mrjones123.geto.agent.ToolCall
 import io.github.mrjones123.geto.agent.WriteFileTool
+import io.github.mrjones123.geto.hub.Hf
+import io.github.mrjones123.geto.hub.HfDownloader
+import io.github.mrjones123.geto.hub.HfFile
+import okhttp3.OkHttpClient
 import io.github.mrjones123.geto.llm.NativeLlama
 import io.github.mrjones123.geto.preview.Preview
 import io.github.mrjones123.geto.project.Project
@@ -32,6 +36,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 enum class ChatRole { USER, ASSISTANT, TOOL }
 
@@ -47,13 +52,26 @@ data class ChatUiState(
     val loadingModel: Boolean = false,
     val folderName: String? = null,
     val notice: String? = null,
+    val hubOpen: Boolean = false,
+    val hubRepo: String = "",
+    val hubBusy: Boolean = false,
+    val hubFiles: List<HfFile> = emptyList(),
+    val hubError: String? = null,
+    val hubProgress: HfProgress? = null,
 )
+
+data class HfProgress(val path: String, val bytes: Long, val total: Long)
 
 /** Everything the one screen needs, wired by hand. */
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("geto", Context.MODE_PRIVATE)
     private val llm = NativeLlama()
     private val shell = TermuxShell(application)
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .build()
+    private val downloads = HfDownloader(http, File(application.filesDir, "models"))
     private val history = mutableListOf<Message>()
     private var project: Project? = null
     private var preview: Preview? = null
@@ -112,6 +130,54 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
         }
     }
+
+    fun openHub() {
+        _state.update { it.copy(hubOpen = true) }
+    }
+
+    fun closeHub() {
+        downloads.cancel()
+        _state.update { it.copy(hubOpen = false, hubBusy = false, hubError = null, hubProgress = null) }
+    }
+
+    fun browseRepo(input: String) {
+        val repo = Hf.repoId(input)
+            ?: return _state.update {
+                it.copy(hubError = "Use owner/name, like Qwen/Qwen2.5-1.5B-Instruct-GGUF.")
+            }
+        viewModelScope.launch {
+            _state.update {
+                it.copy(hubBusy = true, hubError = null, hubRepo = repo, hubFiles = emptyList())
+            }
+            runCatching { withContext(Dispatchers.IO) { Hf.listGguf(http, repo) } }
+                .onSuccess { files -> _state.update { it.copy(hubBusy = false, hubFiles = files) } }
+                .onFailure { e -> _state.update { it.copy(hubBusy = false, hubError = e.message) } }
+        }
+    }
+
+    fun downloadHf(file: HfFile) {
+        val repo = _state.value.hubRepo
+        viewModelScope.launch {
+            _state.update {
+                it.copy(hubError = null, hubProgress = HfProgress(file.path, 0, file.sizeBytes))
+            }
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    downloads.download(repo, file.path) { bytes, total ->
+                        _state.update { it.copy(hubProgress = HfProgress(file.path, bytes, total)) }
+                    }
+                }
+            }.onSuccess { target ->
+                prefs.edit().putString(KEY_MODEL, target.absolutePath).apply()
+                _state.update { it.copy(hubOpen = false, hubProgress = null, hubFiles = emptyList()) }
+                loadModel(target.absolutePath)
+            }.onFailure { e ->
+                _state.update { it.copy(hubProgress = null, hubError = e.message ?: "Download failed.") }
+            }
+        }
+    }
+
+    fun cancelDownload() = downloads.cancel()
 
     fun pickFolder(uri: Uri) {
         val resolver = getApplication<Application>().contentResolver

@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -96,6 +98,7 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
                     folderName = state.folderName,
                     onPickModel = { pickModel.launch(arrayOf("*/*")) },
                     onPickFolder = { pickFolder.launch(null) },
+                    onOpenHub = viewModel::openHub,
                 )
                 state.notice?.let { notice ->
                     NoticeCard(notice, onDismiss = viewModel::dismissNotice)
@@ -126,8 +129,22 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
     state.previewUrl?.let { url ->
         PreviewDialog(url, onClose = viewModel::closePreview)
     }
+    if (state.hubOpen) {
+        HubDialog(
+            repo = state.hubRepo,
+            files = state.hubFiles,
+            busy = state.hubBusy,
+            error = state.hubError,
+            progress = state.hubProgress,
+            onBrowse = viewModel::browseRepo,
+            onDownload = viewModel::downloadHf,
+            onCancelDownload = viewModel::cancelDownload,
+            onClose = viewModel::closeHub,
+        )
+    }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Header(
     modelName: String?,
@@ -135,6 +152,7 @@ private fun Header(
     folderName: String?,
     onPickModel: () -> Unit,
     onPickFolder: () -> Unit,
+    onOpenHub: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -145,7 +163,10 @@ private fun Header(
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Chip(
                 label = when {
                     loadingModel -> "Loading model..."
@@ -160,6 +181,7 @@ private fun Header(
                 active = folderName != null,
                 onClick = onPickFolder,
             )
+            Chip(label = "Hugging Face", active = false, onClick = onOpenHub)
         }
     }
 }
