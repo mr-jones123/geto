@@ -48,6 +48,9 @@ class NativeLlama(
     /** The ggml device to offload to (HTP0 and the like), or null for the default. */
     var device: String? = null
 
+    /** A DFlash2 draft GGUF attached for speculative decoding, or null for plain decoding. */
+    var draftPath: String? = null
+
     /** What the last [generate] cost. */
     var lastStats: GenStats? = null
         private set
@@ -63,7 +66,7 @@ class NativeLlama(
                 nativeFree(handle)
                 handle = 0L
             }
-            handle = nativeLoad(path, contextTokens, threads, gpuLayers, device)
+            handle = nativeLoad(path, contextTokens, threads, gpuLayers, device, draftPath)
             check(handle != 0L) { "Could not load the model from $path." }
         }
     }
@@ -124,7 +127,7 @@ class NativeLlama(
 
     private external fun nativeInit(libDir: String)
     private external fun nativeDevices(): String
-    private external fun nativeLoad(path: String, nCtx: Int, nThreads: Int, gpuLayers: Int, device: String?): Long
+    private external fun nativeLoad(path: String, nCtx: Int, nThreads: Int, gpuLayers: Int, device: String?, draftPath: String?): Long
     private external fun nativeFree(handle: Long)
     private external fun nativeChatPrompt(handle: Long, messagesJson: String, toolsJson: String, enableThinking: Boolean): String
     private external fun nativeChatParse(handle: Long, text: String): String

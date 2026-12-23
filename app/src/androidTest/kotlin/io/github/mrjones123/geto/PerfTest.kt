@@ -46,6 +46,7 @@ class PerfTest {
                 val llm = NativeLlama(libDir, contextTokens, threads)
                 llm.device = if (device == "CPU") null else device
                 llm.gpuLayers = if (device == "CPU") 0 else 99
+                llm.draftPath = arguments.getString("draft")
                 val startedAt = System.currentTimeMillis()
                 llm.load(model)
                 val loadedMs = System.currentTimeMillis() - startedAt

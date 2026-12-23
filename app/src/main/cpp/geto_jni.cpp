@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdlib>
+#include <chrono>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -12,6 +13,9 @@
 #include "ggml.h"
 #include "ggml-backend.h"
 #include "chat.h"
+#include "common.h"
+#include "sampling.h"
+#include "speculative.h"
 
 #define LOG_TAG "geto"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -33,6 +37,14 @@ struct Session {
     // against this so a follow-up turn only prefills what changed.
     std::vector<llama_token> cached;
     int n_batch = 512;
+    // Speculative decoding: a DFlash2 draft model and its driver, when one is attached.
+    common_speculative_init_result_ptr spec_init;
+    common_speculative_ptr spec;
+    common_sampler * spec_sampler = nullptr;
+    int32_t spec_n_max = 3;
+    long long spec_drafted = 0;
+    long long spec_accepted = 0;
+    long long spec_steps = 0;
     std::atomic<bool> cancel{false};
     std::mutex mu;
 };
@@ -167,10 +179,11 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeDevices(
 extern "C" JNIEXPORT jlong JNICALL
 Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
         JNIEnv * env, jobject /*thiz*/, jstring path, jint nCtx, jint nThreads,
-        jint gpuLayers, jstring device) {
+        jint gpuLayers, jstring device, jstring draftPath) {
     static std::once_flag once;
     std::call_once(once, []() { llama_backend_init(); });
     std::string file = fromJava(env, path);
+    std::string draftFile = draftPath != nullptr ? fromJava(env, draftPath) : "";
     llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = gpuLayers;
     // An explicit device (HTP0 and the like) pins the offload to it; null means the default,
@@ -198,6 +211,10 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
     cp.n_seq_max = 1;
     cp.n_threads = nThreads;
     cp.n_threads_batch = nThreads;
+    if (!draftFile.empty()) {
+        // Recurrent-state snapshots so a rejected draft suffix can be rolled back.
+        cp.n_rs_seq = 3;
+    }
     llama_context * ctx = llama_init_from_model(model, cp);
     if (ctx == nullptr) {
         LOGE("could not create a context");
@@ -213,6 +230,61 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
     llama_sampler_chain_add(s->sampler, llama_sampler_init_top_p(0.95f, 1));
     llama_sampler_chain_add(s->sampler, llama_sampler_init_temp(0.2f));
     llama_sampler_chain_add(s->sampler, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+
+    if (!draftFile.empty()) {
+        try {
+            common_params cparams;
+            cparams.n_ctx = nCtx;
+            cparams.n_batch = 512;
+            cparams.n_ubatch = 512;
+            cparams.n_parallel = 1;
+            cparams.n_outputs_max = 1;
+            cparams.n_outputs_max_per_seq = 1;
+            cparams.n_gpu_layers = 0;
+            if (ggml_backend_dev_t cpu = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU)) {
+                // common's device lists are null-terminated, a single device is two entries
+                cparams.devices = { cpu, nullptr };
+            }
+            cparams.cpuparams.n_threads = nThreads;
+            cparams.cpuparams_batch.n_threads = nThreads;
+            cparams.speculative.types = { COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2 };
+            cparams.speculative.draft.mparams.path = draftFile;
+            cparams.speculative.draft.n_max = 3;
+            cparams.speculative.draft.n_min = 0;
+            cparams.speculative.draft.probabilistic = true;
+            cparams.speculative.draft.n_gpu_layers = 0;
+            s->spec_init = common_speculative_init_from_params(cparams, model, ctx);
+            llama_model * dmodel = s->spec_init ? s->spec_init->model() : nullptr;
+            llama_context * dctx = s->spec_init ? s->spec_init->context() : nullptr;
+            if (dmodel != nullptr && dctx != nullptr && common_speculative_are_compatible(model, dmodel)) {
+                cparams.speculative.draft.ctx_tgt = ctx;
+                cparams.speculative.draft.ctx_dft = dctx;
+                s->spec = common_speculative_ptr(common_speculative_init(cparams.speculative, 1));
+                common_params_sampling sp;
+                sp.seed = LLAMA_DEFAULT_SEED;
+                sp.temp = 1.0f;
+                sp.top_k = 20;
+                sp.top_p = 0.95f;
+                sp.min_p = 0.0f;
+                sp.penalty_repeat = 1.0f;
+                sp.samplers = {
+                    COMMON_SAMPLER_TYPE_TOP_K,
+                    COMMON_SAMPLER_TYPE_TOP_P,
+                    COMMON_SAMPLER_TYPE_TEMPERATURE,
+                };
+                s->spec_sampler = common_sampler_init(model, sp);
+                if (s->spec_sampler == nullptr) s->spec.reset();
+                LOGI("speculative draft attached: %s", draftFile.c_str());
+            } else {
+                LOGE("draft model refused: not loadable or incompatible");
+                s->spec_init.reset();
+            }
+        } catch (const std::exception & e) {
+            LOGE("speculative init failed: %s", e.what());
+            s->spec.reset();
+            s->spec_init.reset();
+        }
+    }
     return reinterpret_cast<jlong>(s);
 }
 
@@ -221,6 +293,9 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeFree(
         JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
     auto * s = reinterpret_cast<Session *>(handle);
     if (s == nullptr) return;
+    if (s->spec_sampler != nullptr) common_sampler_free(s->spec_sampler);
+    s->spec.reset();
+    s->spec_init.reset();
     if (s->sampler != nullptr) llama_sampler_free(s->sampler);
     if (s->ctx != nullptr) llama_free(s->ctx);
     if (s->model != nullptr) llama_model_free(s->model);
@@ -303,6 +378,189 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeChatParse(
     }
 }
 
+/**
+ * Speculative generation with the attached DFlash2 draft: the draft proposes up to 7 tokens
+ * per step, the target verifies them in one forward pass and the accepted prefix is kept.
+ *
+ * The prompt is always prefilled from scratch (no KV prefix reuse): the draft reads target
+ * layer features produced on every prompt position, so a cached prefix would leave the
+ * draft blind to it.
+ */
+static jstring generate_speculative(
+        JNIEnv * env, Session * s, const std::vector<llama_token> & tokens,
+        int budget, jobject sink) {
+    jclass sinkClass = env->GetObjectClass(sink);
+    jmethodID onToken = env->GetMethodID(sinkClass, "onToken", "(Ljava/lang/String;)V");
+    std::string out;
+    std::vector<char> piece(256);
+    auto emit = [&](llama_token id) -> bool {
+        if (llama_vocab_is_eog(s->vocab, id)) return false;
+        int np = llama_token_to_piece(s->vocab, id, piece.data(), static_cast<int32_t>(piece.size()), 0, true);
+        if (np < 0) {
+            piece.resize(static_cast<size_t>(-np));
+            np = llama_token_to_piece(s->vocab, id, piece.data(), static_cast<int32_t>(piece.size()), 0, true);
+        }
+        if (np > 0) {
+            std::string tok(piece.data(), static_cast<size_t>(np));
+            out += tok;
+            jstring jtok = toJava(env, tok);
+            env->CallVoidMethod(sink, onToken, jtok);
+            env->DeleteLocalRef(jtok);
+            if (env->ExceptionCheck()) {
+                env->ExceptionClear();
+                return false;
+            }
+        }
+        return true;
+    };
+
+    llama_memory_t mem = llama_get_memory(s->ctx);
+    llama_context * ctxDft = s->spec_init->context();
+    llama_memory_clear(mem, true);
+    if (ctxDft != nullptr) llama_memory_clear(llama_get_memory(ctxDft), true);
+    s->cached.clear();
+
+    const size_t total = tokens.size();
+    for (size_t i = 0; i < total; ) {
+        size_t chunk = static_cast<size_t>(s->n_batch);
+        if (chunk > total - i) chunk = total - i;
+        common_batch cb(s->ctx);
+        for (size_t k = 0; k < chunk; k++) {
+            cb.add(tokens[i + k], static_cast<llama_pos>(i + k), 0, i + k + 1 == total);
+        }
+        int rc = llama_process(s->ctx, LLAMA_PROCESS_TYPE_DECODE, cb.get());
+        if (rc != 0) {
+            llama_memory_clear(mem, true);
+            return toJava(env, "Error: the prompt could not be processed (code " + std::to_string(rc) + ").");
+        }
+        if (!common_speculative_process(s->spec.get(), cb)) {
+            LOGE("speculative process failed during prefill");
+        }
+        i += chunk;
+    }
+
+    common_sampler_reset(s->spec_sampler);
+    common_speculative_begin(s->spec.get(), 0, tokens);
+    s->spec_drafted = 0;
+    s->spec_accepted = 0;
+    s->spec_steps = 0;
+
+    llama_token sampled = common_sampler_sample(s->spec_sampler, s->ctx, -1);
+    common_sampler_accept(s->spec_sampler, sampled, true);
+    int emitted = 0;
+    bool stop = !emit(sampled);
+    if (!stop) emitted = 1;
+
+    llama_pos n_past = static_cast<llama_pos>(total);
+    long long t_draft = 0, t_verify = 0, t_process = 0, t_accept = 0;
+    auto now_us = []() { return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
+    llama_tokens draft;
+    std::vector<std::vector<llama_token_data>> draft_q;
+
+    auto plain_step = [&]() -> bool {
+        common_batch cb(s->ctx);
+        cb.add(sampled, n_past, 0, true);
+        int rc = llama_process(s->ctx, LLAMA_PROCESS_TYPE_DECODE, cb.get());
+        if (rc != 0) return false;
+        common_speculative_process(s->spec.get(), cb);
+        n_past += 1;
+        sampled = common_sampler_sample(s->spec_sampler, s->ctx, -1);
+        common_sampler_accept(s->spec_sampler, sampled, true);
+        return emit(sampled);
+    };
+
+    while (!stop && emitted < budget) {
+        if (s->cancel.load()) break;
+        int remaining = budget - emitted;
+        int n_max = s->spec_n_max;
+        if (n_max > remaining - 1) n_max = remaining - 1;
+        if (n_max < 1) {
+            if (!plain_step()) break;
+            emitted += 1;
+            continue;
+        }
+        draft.clear();
+        draft_q.clear();
+        common_speculative_draft_params & dp = common_speculative_get_draft_params(s->spec.get(), 0);
+        dp = common_speculative_draft_params();
+        dp.drafting = true;
+        dp.n_max = n_max;
+        dp.pos0 = n_past;
+        dp.id_last = sampled;
+        dp.prompt = &tokens;
+        dp.result = &draft;
+        dp.result_q = &draft_q;
+        dp.temp = 1.0f;
+        dp.seed = LLAMA_DEFAULT_SEED;
+        // The draft block is decoded into the draft context only to be read back; its KV
+        // entries must not stay, or the target features injected for the same positions
+        // collide with them.
+        long long a0 = now_us();
+        if (ctxDft != nullptr) llama_memory_seq_rm(llama_get_memory(ctxDft), 0, n_past, -1);
+        common_speculative_draft(s->spec.get());
+        if (ctxDft != nullptr) llama_memory_seq_rm(llama_get_memory(ctxDft), 0, n_past, -1);
+        t_draft += now_us() - a0;
+        if (draft.empty()) {
+            if (!plain_step()) break;
+            emitted += 1;
+            continue;
+        }
+        common_batch cb(s->ctx);
+        cb.add(sampled, n_past, 0, true);
+        for (size_t j = 0; j < draft.size(); j++) {
+            cb.add(draft[j], n_past + 1 + static_cast<llama_pos>(j), 0, true);
+        }
+        long long a1 = now_us();
+        int rc = llama_process(s->ctx, LLAMA_PROCESS_TYPE_DECODE, cb.get());
+        if (rc != 0) break;
+        long long a2 = now_us();
+        common_speculative_process(s->spec.get(), cb);
+        long long a3 = now_us();
+        t_verify += a2 - a1;
+        t_process += a3 - a2;
+        std::vector<int> idxs(cb.size());
+        for (size_t j = 0; j < idxs.size(); j++) idxs[j] = static_cast<int>(j);
+        std::vector<llama_token> accepted;
+        if (!draft_q.empty() && draft_q.size() == draft.size()) {
+            accepted = common_sampler_sample_and_accept_n_rejection(s->spec_sampler, s->ctx, idxs, draft, draft_q);
+        } else {
+            accepted = common_sampler_sample_and_accept_n(s->spec_sampler, s->ctx, idxs, draft);
+        }
+        if (accepted.empty()) accepted.push_back(sampled);
+        t_accept += now_us() - a3;
+        s->spec_steps += 1;
+        s->spec_drafted += static_cast<long long>(draft.size());
+        s->spec_accepted += static_cast<long long>(accepted.size()) - 1;
+        common_speculative_accept(s->spec.get(), 0, static_cast<uint16_t>(accepted.size() - 1));
+
+        bool hit_eog = false;
+        for (size_t j = 0; j < accepted.size(); j++) {
+            if (emitted >= budget) {
+                hit_eog = true;
+                break;
+            }
+            if (!emit(accepted[j])) {
+                hit_eog = true;
+                break;
+            }
+            emitted += 1;
+        }
+        llama_pos keep = n_past + static_cast<llama_pos>(accepted.size());
+        llama_memory_seq_rm(mem, 0, keep, -1);
+        n_past = keep;
+        sampled = accepted.back();
+        if (hit_eog) break;
+    }
+
+    llama_memory_clear(mem, true);
+    if (ctxDft != nullptr) llama_memory_clear(llama_get_memory(ctxDft), true);
+    s->cached.clear();
+    LOGI("spec tokens=%d drafted=%lld accepted=%lld steps=%lld ms draft=%lld verify=%lld process=%lld accept=%lld",
+         emitted, s->spec_drafted, s->spec_accepted, s->spec_steps,
+         t_draft / 1000, t_verify / 1000, t_process / 1000, t_accept / 1000);
+    return toJava(env, out);
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_io_github_mrjones123_geto_llm_NativeLlama_nativeGenerate(
         JNIEnv * env, jobject /*thiz*/, jlong handle, jstring prompt, jint maxTokens, jobject sink) {
@@ -330,6 +588,9 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeGenerate(
     }
     int budget = static_cast<int>(maxTokens);
     if (budget > nCtx - n) budget = nCtx - n;
+    if (s->spec) {
+        return generate_speculative(env, s, tokens, budget, sink);
+    }
 
     size_t common = 0;
     while (common < tokens.size() && common < s->cached.size() &&
