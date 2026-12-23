@@ -52,10 +52,10 @@ because each model wrote its own syntax.
 
 ## Why the rest fail
 
-- **Exploration first** (21 of 26 total misses across the three models): the model calls
+- **Exploration first** (14 of the 15 misses across the three models): the model calls
   `list_files` to see the folder before writing/deleting/previewing. The agent loop would
   carry on and do the task next; the single-turn grader scores only the first call.
-- Qwen3.5 `read_02`: called `read_file` with only `path`, ignoring `offset`/`limit` (schema
+- Qwen3.5 `read_02` (the 15th miss): called `read_file` with only `path`, ignoring `offset`/`limit` (schema
   description "first line, default 1" / "line count, default 200" was not enough).
 - LFM3's two `list_files` (write_03, shell_01) and Nanbeige's five are the same exploration.
 
