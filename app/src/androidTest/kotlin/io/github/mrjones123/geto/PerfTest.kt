@@ -49,11 +49,11 @@ class PerfTest {
                 val startedAt = System.currentTimeMillis()
                 llm.load(model)
                 val loadedMs = System.currentTimeMillis() - startedAt
-                val reply = llm.generate(messages, maxTokens) {}
+                val reply = llm.generate(messages, maxTokens = maxTokens)
                 Log.i(
                     "GetoPerf",
                     "RESULT model=${model.substringAfterLast('/')} run=$run loadMs=$loadedMs " +
-                        (llm.lastStats?.line() ?: "no stats") + " reply=${reply.length}",
+                        (llm.lastStats?.line() ?: "no stats") + " reply=${reply.content.length}",
                 )
                 llm.unload()
             }

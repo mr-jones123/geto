@@ -3,6 +3,9 @@ package io.github.mrjones123.geto.llm
 import android.util.Log
 import io.github.mrjones123.geto.agent.Llm
 import io.github.mrjones123.geto.agent.Message
+import io.github.mrjones123.geto.agent.Reply
+import io.github.mrjones123.geto.agent.ToolSpec
+import io.github.mrjones123.geto.agent.Wire
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -74,19 +77,24 @@ class NativeLlama(
 
     override suspend fun generate(
         messages: List<Message>,
+        tools: List<ToolSpec>,
         maxTokens: Int,
+        enableThinking: Boolean,
         onToken: (String) -> Unit,
-    ): String = withContext(generationLane) {
+    ): Reply = withContext(generationLane) {
         val h = handle
         check(h != 0L) { "No model is loaded." }
-        val roles = Array(messages.size) { messages[it].role.value }
-        val contents = Array(messages.size) { messages[it].content }
-        val fromTemplate = nativeRender(h, roles, contents)
-        val prompt = fromTemplate.ifEmpty { chatMl(messages) }
+        val prompt = nativeChatPrompt(
+            h,
+            Wire.messagesJson(messages),
+            Wire.toolsJson(tools),
+            enableThinking,
+        )
+        check(prompt.isNotEmpty()) { "Could not render the prompt with the model's chat template." }
         val start = System.nanoTime()
         var firstToken = 0L
         var tokens = 0
-        val reply = nativeGenerate(h, prompt, maxTokens, TokenSink { piece ->
+        val raw = nativeGenerate(h, prompt, maxTokens, TokenSink { piece ->
             if (firstToken == 0L) firstToken = System.nanoTime()
             tokens += 1
             onToken(piece)
@@ -106,7 +114,7 @@ class NativeLlama(
             totalMs = (end - start) / 1_000_000.0,
         )
         Log.i("GetoPerf", "GEN " + lastStats!!.line())
-        reply
+        Wire.parseReply(nativeChatParse(h, raw))
     }
 
     override fun cancel() {
@@ -118,7 +126,8 @@ class NativeLlama(
     private external fun nativeDevices(): String
     private external fun nativeLoad(path: String, nCtx: Int, nThreads: Int, gpuLayers: Int, device: String?): Long
     private external fun nativeFree(handle: Long)
-    private external fun nativeRender(handle: Long, roles: Array<String>, contents: Array<String>): String
+    private external fun nativeChatPrompt(handle: Long, messagesJson: String, toolsJson: String, enableThinking: Boolean): String
+    private external fun nativeChatParse(handle: Long, text: String): String
     private external fun nativeGenerate(handle: Long, prompt: String, maxTokens: Int, sink: TokenSink): String
     private external fun nativeCancel(handle: Long)
 
@@ -127,13 +136,4 @@ class NativeLlama(
             System.loadLibrary("geto")
         }
     }
-}
-
-/** ChatML, which is what every model we run understands, when its own template cannot be used. */
-internal fun chatMl(messages: List<Message>): String = buildString {
-    for (message in messages) {
-        append("<|im_start|>").append(message.role.value).append('\n')
-            .append(message.content).append("<|im_end|>\n")
-    }
-    append("<|im_start|>assistant\n")
 }

@@ -1,5 +1,12 @@
 package io.github.mrjones123.geto.agent
 
+/** What one generation came back with after the model's own template parser read it. */
+data class Reply(
+    val content: String = "",
+    val reasoning: String = "",
+    val toolCalls: List<ToolInvocation> = emptyList(),
+)
+
 /** The model, behind the smallest surface the harness needs. */
 interface Llm {
     val isLoaded: Boolean
@@ -10,14 +17,16 @@ interface Llm {
     fun unload()
 
     /**
-     * Renders [messages] with the model's chat template and generates up to [maxTokens].
-     * [onToken] is called as text arrives. Returns the whole reply.
+     * Renders [messages] with the model's own chat template (its native tool syntax for
+     * [tools]) and generates up to [maxTokens]. [onToken] sees each piece as it arrives.
      */
     suspend fun generate(
         messages: List<Message>,
+        tools: List<ToolSpec> = emptyList(),
         maxTokens: Int = 1024,
+        enableThinking: Boolean = true,
         onToken: (String) -> Unit = {},
-    ): String
+    ): Reply
 
     /** Stops the generation in progress, if there is one. */
     fun cancel()

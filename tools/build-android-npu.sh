@@ -23,15 +23,16 @@ cp docs/backend/snapdragon/CMakeUserPresets.json .
 cmake --preset arm64-android-snapdragon-release -B /w/build \
   -DGGML_BACKEND_DL=ON \
   -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_APP=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
-  -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_COMMON=OFF
+  -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_TESTS=OFF
 cmake --build /w/build -j 10
 cmake --install /w/build --prefix /w/pkg
 
 NDK=$(ls -d /opt/android-ndk-* | head -1)
 CXX=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android34-clang++
 STRIP=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip
-$CXX -O2 -std=c++17 -shared -fPIC -I/w/pkg/include /jni/geto_jni.cpp \
-  -L/w/pkg/lib -lllama -lggml -lggml-base -llog -o /w/out/libgeto.so
+$CXX -O2 -std=c++17 -shared -fPIC -I/w/pkg/include -I/w/llama.cpp/common -I/w/llama.cpp/include \
+  /jni/geto_jni.cpp /w/pkg/lib/libllama-common.so /w/pkg/lib/libllama.so \
+  /w/pkg/lib/libggml.so /w/pkg/lib/libggml-base.so -llog -o /w/out/libgeto.so
 cp /w/pkg/lib/lib*.so /w/out/
 cp /w/pkg/bin/lib*.so /w/out/
 cp "$(find $NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot -name libc++_shared.so | grep aarch64 | head -1)" /w/out/

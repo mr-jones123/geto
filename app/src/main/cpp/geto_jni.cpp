@@ -11,6 +11,7 @@
 #include "llama.h"
 #include "ggml.h"
 #include "ggml-backend.h"
+#include "chat.h"
 
 #define LOG_TAG "geto"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -23,6 +24,11 @@ struct Session {
     llama_context * ctx = nullptr;
     const llama_vocab * vocab = nullptr;
     llama_sampler * sampler = nullptr;
+    // The model's own chat template, and the parser for its native tool call format that
+    // common_chat_templates_apply builds for the prompt it was last given.
+    common_chat_templates_ptr chat_templates;
+    common_chat_params chat_params;
+    bool has_chat_params = false;
     // The tokens whose KV entries are in the cache, in order. The next prompt is compared
     // against this so a follow-up turn only prefills what changed.
     std::vector<llama_token> cached;
@@ -228,57 +234,75 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeCancel(
     if (s != nullptr) s->cancel.store(true);
 }
 
-/**
- * Renders the messages with the model's own chat template. An empty string back means
- * llama.cpp did not recognise the template and the caller should use its own fallback.
- */
 extern "C" JNIEXPORT jstring JNICALL
-Java_io_github_mrjones123_geto_llm_NativeLlama_nativeRender(
-        JNIEnv * env, jobject /*thiz*/, jlong handle, jobjectArray roles, jobjectArray contents) {
+Java_io_github_mrjones123_geto_llm_NativeLlama_nativeChatPrompt(
+        JNIEnv * env, jobject /*thiz*/, jlong handle, jstring messagesJson,
+        jstring toolsJson, jboolean enableThinking) {
     auto * s = reinterpret_cast<Session *>(handle);
     if (s == nullptr || s->model == nullptr) return toJava(env, "");
-    const char * tmpl = llama_model_chat_template(s->model, nullptr);
-    if (tmpl == nullptr) return toJava(env, "");
-    jsize n = env->GetArrayLength(roles);
-    if (n <= 0 || env->GetArrayLength(contents) != n) return toJava(env, "");
-    std::vector<std::string> roleStore;
-    std::vector<std::string> contentStore;
-    roleStore.reserve(static_cast<size_t>(n));
-    contentStore.reserve(static_cast<size_t>(n));
-    for (jsize i = 0; i < n; i++) {
-        auto * role = static_cast<jstring>(env->GetObjectArrayElement(roles, i));
-        auto * content = static_cast<jstring>(env->GetObjectArrayElement(contents, i));
-        roleStore.push_back(fromJava(env, role));
-        contentStore.push_back(fromJava(env, content));
-        env->DeleteLocalRef(role);
-        env->DeleteLocalRef(content);
-    }
-    std::vector<llama_chat_message> msgs(static_cast<size_t>(n));
-    for (jsize i = 0; i < n; i++) {
-        msgs[static_cast<size_t>(i)].role = roleStore[static_cast<size_t>(i)].c_str();
-        msgs[static_cast<size_t>(i)].content = contentStore[static_cast<size_t>(i)].c_str();
-    }
-    size_t cap = 8192;
-    while (cap < (static_cast<size_t>(1) << 22)) {
-        std::string buf(cap, '\0');
-        int32_t need = llama_chat_apply_template(
-            tmpl, msgs.data(), msgs.size(), true, buf.data(), static_cast<int32_t>(cap));
-        if (need < 0) return toJava(env, "");
-        if (static_cast<size_t>(need) <= cap) {
-            buf.resize(static_cast<size_t>(need));
-            return toJava(env, buf);
+    std::lock_guard<std::mutex> lock(s->mu);
+    s->has_chat_params = false;
+    try {
+        common_json jmessages = common_json::parse(fromJava(env, messagesJson));
+        common_json jtools = common_json::parse(fromJava(env, toolsJson));
+        common_chat_templates_inputs inputs;
+        inputs.messages = common_chat_msgs_parse_oaicompat(jmessages);
+        inputs.tools = common_chat_tools_parse_oaicompat(jtools);
+        inputs.add_generation_prompt = true;
+        inputs.use_jinja = true;
+        inputs.enable_thinking = enableThinking == JNI_TRUE;
+        inputs.reasoning_format = COMMON_REASONING_FORMAT_AUTO;
+        inputs.parallel_tool_calls = false;
+        inputs.tool_choice = COMMON_CHAT_TOOL_CHOICE_AUTO;
+        if (!s->chat_templates) {
+            s->chat_templates = common_chat_templates_init(s->model, "");
         }
-        cap = static_cast<size_t>(need) + 1;
+        s->chat_params = common_chat_templates_apply(s->chat_templates.get(), inputs);
+        s->has_chat_params = true;
+        return toJava(env, s->chat_params.prompt.str());
+    } catch (const std::exception & e) {
+        LOGE("chat prompt failed: %s", e.what());
+        return toJava(env, "");
     }
-    return toJava(env, "");
 }
 
-/**
- * Prefills whatever of the prompt is not already in the KV cache, then samples up to
- * maxTokens, calling sink.onToken for each piece. The prompt is tokenized whole and
- * compared against the cached token ids; the difference is decoded, so a turn that extends
- * the conversation only pays for the new part.
- */
+extern "C" JNIEXPORT jstring JNICALL
+Java_io_github_mrjones123_geto_llm_NativeLlama_nativeChatParse(
+        JNIEnv * env, jobject /*thiz*/, jlong handle, jstring reply) {
+    auto * s = reinterpret_cast<Session *>(handle);
+    if (s == nullptr || !s->has_chat_params) return toJava(env, "{}");
+    std::lock_guard<std::mutex> lock(s->mu);
+    try {
+        std::string text = fromJava(env, reply);
+        // Some templates prefill the assistant header (e.g. "<think>"), and the model then
+        // writes that header again; the parser expects the text after it.
+        const std::string & gen = s->chat_params.generation_prompt;
+        if (!gen.empty() && text.compare(0, gen.size(), gen) == 0) {
+            text = text.substr(gen.size());
+        }
+        common_chat_input input(text);
+        common_chat_parser_params parser_params(s->chat_params);
+        parser_params.parser = s->chat_params.parser;
+        common_chat_msg msg = common_chat_parse(input, false, parser_params);
+        common_json out = common_json::object();
+        out["content"] = msg.content;
+        out["reasoning"] = msg.reasoning_content;
+        common_json calls = common_json::array();
+        for (const auto & tc : msg.tool_calls) {
+            common_json call = common_json::object();
+            call["name"] = tc.name;
+            call["arguments"] = tc.arguments;
+            call["id"] = tc.id;
+            calls.push_back(call);
+        }
+        out["tool_calls"] = calls;
+        return toJava(env, out.dump());
+    } catch (const std::exception & e) {
+        LOGE("chat parse failed: %s", e.what());
+        return toJava(env, "{}");
+    }
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_io_github_mrjones123_geto_llm_NativeLlama_nativeGenerate(
         JNIEnv * env, jobject /*thiz*/, jlong handle, jstring prompt, jint maxTokens, jobject sink) {
@@ -313,8 +337,16 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeGenerate(
         common++;
     }
     if (common < s->cached.size()) {
-        llama_memory_seq_rm(llama_get_memory(s->ctx), 0, static_cast<llama_pos>(common), -1);
-        s->cached.resize(common);
+        llama_memory_t mem = llama_get_memory(s->ctx);
+        // A hybrid model (shortconv / recurrent layers) refuses to cut a suffix of its state;
+        // then the whole cache has to go and the prompt is prefilled again.
+        if (llama_memory_seq_rm(mem, 0, static_cast<llama_pos>(common), -1)) {
+            s->cached.resize(common);
+        } else {
+            llama_memory_clear(mem, true);
+            s->cached.clear();
+            common = 0;
+        }
     }
     size_t i = common;
     while (i < tokens.size()) {

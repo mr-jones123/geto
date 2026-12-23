@@ -4,20 +4,24 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-private class FakeLlm(private vararg val replies: String) : Llm {
+private class FakeLlm(private vararg val replies: Reply) : Llm {
     val prompts = mutableListOf<List<Message>>()
+    val toolLists = mutableListOf<List<ToolSpec>>()
     private var next = 0
     override val isLoaded: Boolean = true
     override suspend fun load(path: String) = Unit
     override fun unload() = Unit
     override suspend fun generate(
         messages: List<Message>,
+        tools: List<ToolSpec>,
         maxTokens: Int,
+        enableThinking: Boolean,
         onToken: (String) -> Unit,
-    ): String {
+    ): Reply {
         prompts += messages
+        toolLists += tools
         val reply = replies[next++]
-        onToken(reply)
+        if (reply.content.isNotEmpty()) onToken(reply.content)
         return reply
     }
     override fun cancel() = Unit
@@ -39,15 +43,12 @@ private class FakeTool(
 }
 
 class AgentTest {
-    private fun block(name: String, vararg params: Pair<String, String>): String = buildString {
-        append("<tool name=\"$name\">")
-        for ((key, value) in params) append("<param name=\"$key\">$value</param>")
-        append("</tool>")
-    }
+    private fun call(name: String, arguments: String = "{}", id: String = "c1") =
+        Reply(toolCalls = listOf(ToolInvocation(name, arguments, id)))
 
     @Test
     fun `prose ends the turn`() = runTest {
-        val llm = FakeLlm("Done, the page is saved.")
+        val llm = FakeLlm(Reply(content = "Done, the page is saved."))
         val agent = Agent(llm, listOf(FakeTool("list_files")))
         val history = mutableListOf<Message>()
         val reply = agent.turn(history, "hi")
@@ -56,34 +57,25 @@ class AgentTest {
     }
 
     @Test
-    fun `a tool call runs and its result goes back in the prompt`() = runTest {
+    fun `a tool call runs and its result goes back as a tool message`() = runTest {
         val tool = FakeTool("list_files") { ToolResult("index.html\nstyles.css") }
-        val llm = FakeLlm(block("list_files", "path" to ""), "There are two files.")
+        val llm = FakeLlm(call("list_files", "{}", "call_1"), Reply(content = "There are two files."))
         val agent = Agent(llm, listOf(tool))
         val history = mutableListOf<Message>()
         val reply = agent.turn(history, "what is here?")
         assertThat(reply).isEqualTo("There are two files.")
         assertThat(tool.calls).hasSize(1)
-        assertThat(tool.calls.single().containsKey("path")).isTrue()
-        val secondPrompt = llm.prompts[1]
-        assertThat(secondPrompt.first().role).isEqualTo(Role.SYSTEM)
-        assertThat(secondPrompt.last().content).contains("<tool_result name=\"list_files\">")
-        assertThat(secondPrompt.last().content).contains("index.html")
-        assertThat(secondPrompt.last().content).contains("</tool_result>")
-    }
-
-    @Test
-    fun `a failed tool result carries the ok flag`() = runTest {
-        val tool = FakeTool("list_files") { ToolResult("no such folder", ok = false) }
-        val llm = FakeLlm(block("list_files"), "Sorry.")
-        val agent = Agent(llm, listOf(tool))
-        agent.turn(mutableListOf(), "x")
-        assertThat(llm.prompts[1].last().content).contains("<tool_result name=\"list_files\" ok=\"false\">")
+        val toolMessage = llm.prompts[1].last()
+        assertThat(toolMessage.role).isEqualTo(Role.TOOL)
+        assertThat(toolMessage.toolCallId).isEqualTo("call_1")
+        assertThat(toolMessage.content).contains("index.html")
+        assertThat(llm.prompts[1].any { it.role == Role.ASSISTANT && it.toolCalls.isNotEmpty() }).isTrue()
+        assertThat(llm.toolLists.first()).hasSize(1)
     }
 
     @Test
     fun `an unknown tool is told which ones exist`() = runTest {
-        val llm = FakeLlm(block("nope"), "Sorry.")
+        val llm = FakeLlm(call("nope"), Reply(content = "Sorry."))
         val agent = Agent(llm, listOf(FakeTool("list_files"), FakeTool("read_file")))
         agent.turn(mutableListOf(), "x")
         val fed = llm.prompts[1].last().content
@@ -92,33 +84,20 @@ class AgentTest {
     }
 
     @Test
-    fun `a broken block is fed back and the model tries again`() = runTest {
-        val tool = FakeTool("list_files")
-        val llm = FakeLlm("<tool><param name=\"path\">x</param></tool>", block("list_files"), "Done.")
-        val agent = Agent(llm, listOf(tool))
-        val reply = agent.turn(mutableListOf(), "x")
-        assertThat(reply).isEqualTo("Done.")
-        assertThat(llm.prompts[1].last().content).contains("could not be read")
-        assertThat(tool.calls).hasSize(1)
-    }
-
-    @Test
-    fun `a declined tool does not run`() = runTest {
+    fun `a declined tool does not run and the model is told`() = runTest {
         val tool = FakeTool("run_command", asks = true)
-        val llm = FakeLlm(block("run_command", "command" to "ls"), "I will not run it.")
+        val llm = FakeLlm(call("run_command", "{\"command\":\"ls\"}"), Reply(content = "I will not run it."))
         val agent = Agent(llm, listOf(tool), approve = { false })
         val reply = agent.turn(mutableListOf(), "x")
         assertThat(reply).isEqualTo("I will not run it.")
         assertThat(tool.calls).isEmpty()
-        val fed = llm.prompts[1].last().content
-        assertThat(fed).contains("user declined")
-        assertThat(fed).contains("ok=\"false\"")
+        assertThat(llm.prompts[1].last().content).contains("user declined")
     }
 
     @Test
     fun `an approved tool runs`() = runTest {
         val tool = FakeTool("run_command", asks = true)
-        val llm = FakeLlm(block("run_command"), "Ran it.")
+        val llm = FakeLlm(call("run_command"), Reply(content = "Ran it."))
         val agent = Agent(llm, listOf(tool), approve = { true })
         agent.turn(mutableListOf(), "x")
         assertThat(tool.calls).hasSize(1)
@@ -130,7 +109,7 @@ class AgentTest {
             override val spec = ToolSpec("boom", "", emptyList())
             override suspend fun run(args: Map<String, String>): ToolResult = error("kaput")
         }
-        val llm = FakeLlm(block("boom"), "That failed.")
+        val llm = FakeLlm(call("boom"), Reply(content = "That failed."))
         val agent = Agent(llm, listOf(tool))
         assertThat(agent.turn(mutableListOf(), "x")).isEqualTo("That failed.")
         assertThat(llm.prompts[1].last().content).contains("kaput")
@@ -139,7 +118,7 @@ class AgentTest {
     @Test
     fun `the loop stops at the round cap`() = runTest {
         val tool = FakeTool("list_files")
-        val replies = List(10) { block("list_files") }
+        val replies = List(10) { call("list_files") }
         val llm = FakeLlm(*replies.toTypedArray())
         val agent = Agent(llm, listOf(tool), maxRounds = 3)
         val reply = agent.turn(mutableListOf(), "x")
@@ -150,26 +129,21 @@ class AgentTest {
     @Test
     fun `tokens are reported as they arrive`() = runTest {
         val events = mutableListOf<AgentEvent>()
-        val llm = FakeLlm("hello")
+        val llm = FakeLlm(Reply(content = "hello"))
         val agent = Agent(llm, emptyList(), onEvent = { events += it })
         agent.turn(mutableListOf(), "x")
         assertThat(events.filterIsInstance<AgentEvent.Token>().single().text).isEqualTo("hello")
     }
 
     @Test
-    fun `args reach the tool as strings`() = runTest {
-        val tool = FakeTool(
-            ToolSpec(
-                "write_file",
-                "",
-                listOf(
-                    ArgSpec("path", ArgType.LINE, true),
-                    ArgSpec("content", ArgType.TEXT, true),
-                ),
-            ),
-        )
-        val llm = FakeLlm(block("write_file", "path" to "a.html", "content" to "<h1 class=\"x\">hi</h1>"), "ok")
+    fun `arguments reach the tool as strings`() = runTest {
+        val tool = FakeTool(ToolSpec("write_file", "", emptyList()))
+        val arguments = "{\"path\":\"a.html\",\"content\":\"<h1 class=\\\"x\\\">hi</h1>\",\"n\":3}"
+        val llm = FakeLlm(call("write_file", arguments), Reply(content = "ok"))
         Agent(llm, listOf(tool)).turn(mutableListOf(), "x")
-        assertThat(tool.calls.single()["content"]).isEqualTo("<h1 class=\"x\">hi</h1>")
+        val args = tool.calls.single()
+        assertThat(args["path"]).isEqualTo("a.html")
+        assertThat(args["content"]).isEqualTo("<h1 class=\"x\">hi</h1>")
+        assertThat(args["n"]).isEqualTo("3")
     }
 }

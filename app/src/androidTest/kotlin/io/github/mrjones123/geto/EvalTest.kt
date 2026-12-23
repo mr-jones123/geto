@@ -6,10 +6,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.mrjones123.geto.agent.DeleteFileTool
 import io.github.mrjones123.geto.agent.ListFilesTool
 import io.github.mrjones123.geto.agent.Message
-import io.github.mrjones123.geto.agent.Parsed
 import io.github.mrjones123.geto.agent.PreviewTool
 import io.github.mrjones123.geto.agent.Prompt
-import io.github.mrjones123.geto.agent.Protocol
+import io.github.mrjones123.geto.agent.Wire
 import io.github.mrjones123.geto.agent.ReadFileTool
 import io.github.mrjones123.geto.agent.Role
 import io.github.mrjones123.geto.agent.RunCommandTool
@@ -113,14 +112,17 @@ class EvalTest {
         val modelName = arguments.getString("modelName") ?: model.substringAfterLast('/')
         val runs = arguments.getString("runs")?.toIntOrNull() ?: 1
         val maxTokens = arguments.getString("maxTokens")?.toIntOrNull() ?: 256
+        val thinking = arguments.getString("thinking") != "0"
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.filesDir, "eval-project")
 
         val llm = NativeLlama(context.applicationInfo.nativeLibraryDir, 4096, 6)
         llm.load(model)
 
+        val only = arguments.getString("only")?.split(',')?.map { it.trim() }?.toSet()
         for (run in 0 until runs) {
             for (task in tasks) {
+                if (only != null && task.id !in only) continue
                 seed(root)
                 val shell = RecordingShell()
                 val project = DirectoryProject(root)
@@ -135,38 +137,29 @@ class EvalTest {
                     PreviewTool(project, preview),
                 )
                 val messages = listOf(
-                    Message(Role.SYSTEM, Prompt.system(tools)),
+                    Message(Role.SYSTEM, Prompt.system()),
                     Message(Role.USER, task.prompt),
                 )
                 val started = System.currentTimeMillis()
-                val reply = llm.generate(messages, maxTokens) {}
+                val reply = llm.generate(messages, tools.map { it.spec }, maxTokens, thinking) {}
                 val elapsed = System.currentTimeMillis() - started
-                val parsed = Protocol.parse(reply, tools.map { it.spec })
-                var kind = "None"
-                var tool = ""
-                var args: Map<String, String> = emptyMap()
-                when (parsed) {
-                    is Parsed.None -> Unit
-                    is Parsed.Broken -> kind = "Broken"
-                    is Parsed.Call -> {
-                        kind = "Call"
-                        tool = parsed.call.name
-                        args = parsed.call.args
-                    }
-                }
+                val invocation = reply.toolCalls.firstOrNull()
+                val tool = invocation?.name.orEmpty()
+                val args = invocation?.let { Wire.argsMap(it.arguments) } ?: emptyMap()
+                val kind = if (invocation != null) "Call" else "None"
                 val pass = if (task.tool == null) {
-                    parsed is Parsed.None
+                    reply.toolCalls.isEmpty()
                 } else {
-                    parsed is Parsed.Call && tool == task.tool && task.check(args)
+                    invocation != null && tool == task.tool && task.check(args)
                 }
                 var executed = ""
-                if (parsed is Parsed.Call) {
-                    val chosen = tools.firstOrNull { it.spec.name == parsed.call.name }
+                if (invocation != null) {
+                    val chosen = tools.firstOrNull { it.spec.name == invocation.name }
                     if (chosen != null) {
                         if (chosen.asks) {
                             executed = "recorded"
                         } else {
-                            val result = runCatching { chosen.run(parsed.call.args) }
+                            val result = runCatching { chosen.run(args) }
                             executed = if (result.getOrNull()?.ok == true) "ok" else "fail"
                         }
                     }
@@ -179,7 +172,8 @@ class EvalTest {
                         "pass=${if (pass) 1 else 0} ms=$elapsed ttftMs=${"%.1f".format(stats?.ttftMs ?: 0.0)} " +
                         "decodeTps=${"%.2f".format(stats?.decodeTps ?: 0.0)} tokens=${stats?.tokens ?: 0} " +
                         "executed=$executed args=$argsText reply=" +
-                        reply.replace('\n', ' ').replace('\r', ' ').take(400),
+                        (reply.content + " || " + reply.reasoning + " || " + reply.toolCalls.joinToString(";") { it.name + ":" + it.arguments })
+                            .replace('\n', ' ').replace('\r', ' ').take(1200),
                 )
                 preview.close()
             }
