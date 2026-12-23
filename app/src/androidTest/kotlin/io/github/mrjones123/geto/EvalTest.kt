@@ -137,7 +137,9 @@ class EvalTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.filesDir, "eval-project")
 
+        val draft = arguments.getString("draft")
         val llm = NativeLlama(context.applicationInfo.nativeLibraryDir, 4096, 6)
+        llm.draftPath = draft
         llm.load(model)
 
         for (run in 0 until runs) {

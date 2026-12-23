@@ -24,6 +24,7 @@ import io.github.mrjones123.geto.hub.HfDownloader
 import io.github.mrjones123.geto.hub.HfFile
 import okhttp3.OkHttpClient
 import io.github.mrjones123.geto.llm.NativeLlama
+import io.github.mrjones123.geto.llm.findDraft
 import io.github.mrjones123.geto.preview.Preview
 import io.github.mrjones123.geto.project.Project
 import io.github.mrjones123.geto.project.SafProject
@@ -62,6 +63,7 @@ data class ChatUiState(
     val hubProgress: HfProgress? = null,
     val device: String = "CPU",
     val devices: List<String> = emptyList(),
+    val draftName: String? = null,
     val perf: String? = null,
 )
 
@@ -109,6 +111,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun cycleDevice() {
         val state = _state.value
         if (state.devices.isEmpty()) return
+        if (state.draftName != null) return _state.update {
+            it.copy(
+                notice = "A DFlash2 draft is attached: target and draft run on the CPU, " +
+                    "which measured faster than HTP0 with a draft.",
+            )
+        }
         val index = state.devices.indexOf(state.device)
         val next = state.devices[(index + 1) % state.devices.size]
         prefs.edit().putString(KEY_DEVICE, next).apply()
@@ -146,8 +154,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun loadModel(path: String) {
+        val draft = findDraft(path)
+        llm.draftPath = draft?.absolutePath
+        if (draft != null) {
+            // The draft is pinned to the CPU and target features cross to it every draft step,
+            // so on HTP0 the draft into costs more than it saves; CPU with a draft is the fastest cell.
+            llm.device = null
+            llm.gpuLayers = 0
+        } else {
+            applyDevice(_state.value.device)
+        }
         viewModelScope.launch {
-            _state.update { it.copy(loadingModel = true, notice = null) }
+            _state.update { it.copy(loadingModel = true, notice = null, draftName = draft?.name) }
             runCatching { llm.load(path) }
                 .onSuccess {
                     _state.update { it.copy(loadingModel = false, modelName = File(path).name) }

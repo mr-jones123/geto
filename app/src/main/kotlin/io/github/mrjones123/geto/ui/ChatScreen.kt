@@ -100,6 +100,7 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
                     onPickFolder = { pickFolder.launch(null) },
                     onOpenHub = viewModel::openHub,
                     device = state.device,
+                    draftName = state.draftName,
                     onCycleDevice = viewModel::cycleDevice,
                 )
                 state.perf?.let { perf ->
@@ -164,6 +165,7 @@ private fun Header(
     onPickFolder: () -> Unit,
     onOpenHub: () -> Unit,
     device: String,
+    draftName: String?,
     onCycleDevice: () -> Unit,
 ) {
     Column(
@@ -194,7 +196,11 @@ private fun Header(
                 onClick = onPickFolder,
             )
             Chip(label = "Hugging Face", active = false, onClick = onOpenHub)
-            Chip(label = "Device: $device", active = device != "CPU", onClick = onCycleDevice)
+            Chip(
+                label = if (draftName != null) "CPU + DFlash2" else "Device: $device",
+                active = draftName != null || device != "CPU",
+                onClick = onCycleDevice,
+            )
         }
     }
 }
