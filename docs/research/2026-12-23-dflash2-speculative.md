@@ -38,9 +38,21 @@ Breakdown at n_max 3 for 128 tokens: draft 0.95 s, target verify 6.35 s, feature
 draft needs target features at every prompt position, so the KV prefix reuse is off in spec
 mode).
 
-The last A/B (base, spec, base, spec with cooldown) was cut short by the QDC reservation
-expiring after the first baseline (11.10 tok/s); the 16.92 figure is one run, so treat it
-as a ~1.3-1.5x result until a cooled repeat is taken.
+A cooled A/B on a later QDC unit (`sa1145737`) repeated each cell twice with a 40 s
+cooldown before every run (128 tokens, 6 threads, ctx 4096):
+
+| Device | Run | Decode tok/s | TTFT ms | Drafted / accepted |
+| --- | --- | ---: | ---: | --- |
+| CPU | baseline | 11.67, 11.25 | 780, 740 | - |
+| CPU | DFlash2 n_max 3 | **16.21, 18.43** | 839, 927 | 151/76, 136/81 |
+| HTP0 | baseline | 15.84, 15.85 | 126, 133 | - |
+| HTP0 | DFlash2 n_max 3 | 13.30, 13.76 | 368, 355 | 163/72, 153/76 |
+
+So on the CPU the draft pays: 11.46 -> 17.32 tok/s (+51%). On HTP0 the target alone is
+15.85 tok/s and adding the draft costs 14% (13.53 tok/s): the draft is pinned to the CPU,
+and the target feature injection into it takes 0.7 to 1.2 s over the run, plus the extra
+TTFT (0.36 s against 0.13 s). The fastest cell is CPU + DFlash2 at 17.32 tok/s, ahead of
+HTP0 alone at 15.85.
 
 ## What changed in the code
 
