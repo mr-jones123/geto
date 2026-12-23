@@ -120,6 +120,14 @@ The fix in `nativeChatParse`: record each generated piece with its token id in a
 so the prefilled `<think>` matches by id too. With that, the same reply parses to
 reasoning + `CALL list_files [{}]` on the host; text-only input gave zero calls.
 
-Not yet re-measured on the phone: the QDC reservation expired before the fixed build could
-run the 12-task eval again. The host reproduction covers the parse path; the device rerun
-of `nb-v12base` / `nb-v12spec` is the open confirmation.
+Re-measured on the phone (QDC `sa1146150`, SM8975, build with the fix):
+
+- `nb-v12base` (plain, v1.2.0 + token-id parse): **11/12**, only `shell_01` fails.
+  `list_01` and `list_02` were observed passing live but their logcat lines were dropped
+  by the ring buffer during the 40-minute run, so the saved file has 10 of 12 lines.
+- `nb-v12spec` (DFlash2 attached, temp 1.0 / top-k 20 sampler): the reservation ran out
+  partway. The four tasks it reached (`list_01`, `list_02`, `read_01`, `read_02`) all
+  passed; each took 5-11 minutes, much slower than base (76-123 s) because the temp 1.0
+  sampler makes the model take more rounds (8 calls on `list_01` against 1 for base).
+  The remaining eight tasks (`write_01`, `write_02`, `write_03`, `search_01`,
+  `delete_01`, `shell_01`, `preview_01`, `none_01`) still need a run with `-e only=...`.
