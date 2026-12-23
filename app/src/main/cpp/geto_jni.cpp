@@ -190,14 +190,27 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
     std::string draftFile = draftPath != nullptr ? fromJava(env, draftPath) : "";
     llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = gpuLayers;
-    // An explicit device (HTP0 and the like) pins the offload to it; null means the default,
-    // which is the CPU when there is no offload device or n_gpu_layers is 0.
+    // Three target placements. Null or "CPU": everything on the CPU. "Hybrid": nothing pinned,
+    // so llama.cpp's scheduler assigns each tensor to the offload backend (ggml-hexagon) or the
+    // CPU. Any other name (HTP0 and the like) pins the offload to that ggml device. Note
+    // ggml_backend_dev_by_name("Hybrid") returns null, so a name no backend registered also
+    // leaves mp.devices null, the same no pin state as hybrid.
     ggml_backend_dev_t chosen[2] = {nullptr, nullptr};
+    ggml_backend_dev_t pin = nullptr;
+    std::string pinName;
+    bool hybrid = false;
+    bool offloadRequested = false;
     if (device != nullptr) {
         std::string dev = fromJava(env, device);
-        if (!dev.empty()) {
+        if (dev == "Hybrid") {
+            hybrid = true;
+            offloadRequested = true;
+        } else if (!dev.empty() && dev != "CPU") {
+            offloadRequested = true;
             ggml_backend_dev_t found = ggml_backend_dev_by_name(dev.c_str());
             if (found != nullptr) {
+                pin = found;
+                pinName = dev;
                 chosen[0] = found;
                 mp.devices = chosen;
             }
@@ -244,11 +257,28 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
             cparams.n_parallel = 1;
             cparams.n_outputs_max = 1;
             cparams.n_outputs_max_per_seq = 1;
-            cparams.n_gpu_layers = 0;
-            if (ggml_backend_dev_t cpu = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU)) {
-                // common's device lists are null-terminated, a single device is two entries
-                cparams.devices = { cpu, nullptr };
+            // The draft follows the target. common_speculative_init_result builds the draft's
+            // llama_model_params from the top level common_params (common_model_params_to_llama),
+            // so cparams.n_gpu_layers and cparams.devices are what place the draft; an empty
+            // devices vector leaves the draft's mparams.devices null, which is hybrid placement.
+            std::string draftDevice = "cpu";
+            if (gpuLayers > 0 && offloadRequested) {
+                cparams.n_gpu_layers = gpuLayers;
+                if (pin != nullptr && !hybrid) {
+                    // the draft is pinned to the resolved target device
+                    cparams.devices = { pin, nullptr };
+                    draftDevice = pinName;
+                } else {
+                    draftDevice = "hybrid";
+                }
+            } else {
+                cparams.n_gpu_layers = 0;
+                if (ggml_backend_dev_t cpu = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU)) {
+                    // common's device lists are null-terminated, a single device is two entries
+                    cparams.devices = { cpu, nullptr };
+                }
             }
+            LOGI("draft device: %s", draftDevice.c_str());
             cparams.cpuparams.n_threads = nThreads;
             cparams.cpuparams_batch.n_threads = nThreads;
             cparams.speculative.types = { COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2 };
@@ -256,7 +286,7 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
             cparams.speculative.draft.n_max = 3;
             cparams.speculative.draft.n_min = 0;
             cparams.speculative.draft.probabilistic = true;
-            cparams.speculative.draft.n_gpu_layers = 0;
+            cparams.speculative.draft.n_gpu_layers = cparams.n_gpu_layers;
             s->spec_init = common_speculative_init_from_params(cparams, model, ctx);
             llama_model * dmodel = s->spec_init ? s->spec_init->model() : nullptr;
             llama_context * dctx = s->spec_init ? s->spec_init->context() : nullptr;

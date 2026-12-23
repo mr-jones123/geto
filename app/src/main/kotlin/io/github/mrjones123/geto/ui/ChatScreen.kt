@@ -197,7 +197,7 @@ private fun Header(
             )
             Chip(label = "Hugging Face", active = false, onClick = onOpenHub)
             Chip(
-                label = if (draftName != null) "CPU + DFlash2" else "Device: $device",
+                label = if (draftName != null) "$device + DFlash2" else "Device: $device",
                 active = draftName != null || device != "CPU",
                 onClick = onCycleDevice,
             )

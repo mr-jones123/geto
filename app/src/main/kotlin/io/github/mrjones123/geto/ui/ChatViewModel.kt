@@ -23,7 +23,10 @@ import io.github.mrjones123.geto.hub.Hf
 import io.github.mrjones123.geto.hub.HfDownloader
 import io.github.mrjones123.geto.hub.HfFile
 import okhttp3.OkHttpClient
+import io.github.mrjones123.geto.llm.DEVICE_CPU
+import io.github.mrjones123.geto.llm.DEVICE_HYBRID
 import io.github.mrjones123.geto.llm.NativeLlama
+import io.github.mrjones123.geto.llm.deviceOptions
 import io.github.mrjones123.geto.llm.findDraft
 import io.github.mrjones123.geto.preview.Preview
 import io.github.mrjones123.geto.project.Project
@@ -61,7 +64,7 @@ data class ChatUiState(
     val hubFiles: List<HfFile> = emptyList(),
     val hubError: String? = null,
     val hubProgress: HfProgress? = null,
-    val device: String = "CPU",
+    val device: String = DEVICE_CPU,
     val devices: List<String> = emptyList(),
     val draftName: String? = null,
     val perf: String? = null,
@@ -89,9 +92,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
 
     init {
-        val available = llm.devices().map { it.substringBefore(':') }
-        val wanted = prefs.getString(KEY_DEVICE, null) ?: "CPU"
-        val chosen = if (wanted in available) wanted else "CPU"
+        val available = deviceOptions(llm.devices().map { it.substringBefore(':') })
+        val wanted = prefs.getString(KEY_DEVICE, null) ?: DEVICE_CPU
+        val chosen = if (wanted in available) wanted else DEVICE_CPU
         applyDevice(chosen)
         _state.update { it.copy(device = chosen, devices = available) }
         prefs.getString(KEY_FOLDER, null)?.let { saved ->
@@ -103,20 +106,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Sets the backend before the next load: CPU for no offload, anything else for all layers. */
     private fun applyDevice(name: String) {
-        llm.device = if (name == "CPU") null else name
-        llm.gpuLayers = if (name == "CPU") 0 else 99
+        llm.device = when (name) {
+            DEVICE_CPU -> null
+            DEVICE_HYBRID -> DEVICE_HYBRID
+            else -> name
+        }
+        llm.gpuLayers = if (name == DEVICE_CPU) 0 else 99
     }
 
     /** Cycles through the registered devices and reloads the model on the new one. */
     fun cycleDevice() {
         val state = _state.value
         if (state.devices.isEmpty()) return
-        if (state.draftName != null) return _state.update {
-            it.copy(
-                notice = "A DFlash2 draft is attached: target and draft run on the CPU, " +
-                    "which measured faster than HTP0 with a draft.",
-            )
-        }
         val index = state.devices.indexOf(state.device)
         val next = state.devices[(index + 1) % state.devices.size]
         prefs.edit().putString(KEY_DEVICE, next).apply()
@@ -156,14 +157,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun loadModel(path: String) {
         val draft = findDraft(path)
         llm.draftPath = draft?.absolutePath
-        if (draft != null) {
-            // The draft is pinned to the CPU and target features cross to it every draft step,
-            // so on HTP0 the draft into costs more than it saves; CPU with a draft is the fastest cell.
-            llm.device = null
-            llm.gpuLayers = 0
-        } else {
-            applyDevice(_state.value.device)
-        }
+        // An attached draft follows the target device, hybrid included.
+        applyDevice(_state.value.device)
         viewModelScope.launch {
             _state.update { it.copy(loadingModel = true, notice = null, draftName = draft?.name) }
             runCatching { llm.load(path) }

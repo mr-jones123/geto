@@ -45,7 +45,14 @@ class NativeLlama(
     /** Layers to offload to the device below; 0 keeps everything on the CPU. */
     var gpuLayers: Int = 0
 
-    /** The ggml device to offload to (HTP0 and the like), or null for the default. */
+    /**
+     * Where the model runs. Null or "CPU" keeps everything on the CPU (so [gpuLayers] is 0).
+     * "Hybrid" pins no ggml device, leaving the layers to llama.cpp's scheduler, which splits
+     * tensors between the offload backend (ggml-hexagon) and the CPU. Any other name is a ggml
+     * device name such as "HTP0" or "GPUOpenCL" and pins the offload to it. An attached draft
+     * model follows the target: on the CPU when the target is, hybrid with a hybrid target,
+     * and pinned to the same device when the target is.
+     */
     var device: String? = null
 
     /** A DFlash2 draft GGUF attached for speculative decoding, or null for plain decoding. */
