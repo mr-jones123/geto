@@ -1,0 +1,116 @@
+# Geto
+
+**An Android app that runs a local GGUF model and lets it build a website in one folder on the phone, with every shell command approved by the user.**
+
+One module, Kotlin + Compose, package `io.github.mrjones123.geto`. The model runs in-process through llama.cpp; the agent loop gives it seven tools (file listing, reading, writing, deleting, searching, Termux commands, a loopback preview WebView). Tool calling goes through each model's own chat template and native tool parser, so LFM3, Qwen3.5 and Nanbeige4.3 all work without per-model prompt hacks.
+
+## What it costs
+
+| Requirement | Value |
+| --- | --- |
+| Phone | arm64-v8a, Android 10+ (API 29); NPU path needs a Qualcomm Hexagon chip (`SM8750`, `SM8850`, `SM8975` tested) |
+| Disk | a GGUF model, 2.8 GB for Nanbeige4.3-3B Q4_K_M; DFlash2 draft adds 490 MB |
+| RAM | model + KV cache + draft (~3.3 GB for the Nanbeige pair) |
+| Termux | needed for `run_command`: `allow-external-apps=true`, `RUN_COMMAND` permission |
+| Network | only for the Hugging Face download chip; public repositories, no token |
+
+## Build and run
+
+```sh
+export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
+./gradlew :app:testDebugUnitTest    # 90 JVM tests, no device
+./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleDebugAndroidTest
+```
+
+Native libraries are prebuilt and committed in `app/src/main/jniLibs/arm64-v8a` (llama.cpp v1.2.0 with `GGML_BACKEND_DL=ON`; CPU, OpenCL and Hexagon backends). Rebuild them with Docker Desktop open:
+
+```sh
+./tools/build-android-npu.sh /Users/xy/geto-npu-v12
+```
+
+That script rebuilds llama.cpp from the submodule and recompiles `geto_jni.cpp`; for a JNI-only change, compile just `libgeto.so` against the existing `pkg` in the work dir (see `docs/reference.md`, "Build").
+
+On the phone: pick a GGUF, pick a folder under Documents or Download, ask for a page. If a DFlash2 draft GGUF sits next to the model with the same base name (`Nanbeige4.3-3B-Q4_K_M.gguf` + `Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf`), it is attached automatically and the device chip reads `<device> + DFlash2`. The device chip cycles `CPU -> Hybrid -> GPUOpenCL -> HTP0`; `Hybrid` is llama.cpp's per-tensor HTP+CPU scheduler.
+
+## Measured numbers
+
+All numbers are from QDC Snapdragon units (SM8975, Android 17, 11.5 GB RAM, 8 cores, Hexagon arch v85), 128 output tokens unless stated, model freshly loaded per run. Raw artifacts and protocols: `docs/research/`.
+
+**DFlash2 speculative decoding, Nanbeige4.3-3B Q4_K_M** (cooled A/B, 40 s cooldown, 2 repeats each, 6 threads, ctx 4096; sampler temp 0.2 on the plain path, temp 1.0 / top-k 20 / top-p 0.95 on the spec path; draft n_max 3):
+
+| Backend | Plain decode tok/s | With DFlash2 draft tok/s |
+| --- | ---: | ---: |
+| CPU | 11.46 (11.67, 11.25) | **17.32** (16.21, 18.43) |
+| HTP0 | 15.85 (15.84, 15.85) | 13.53 (13.30, 13.76) |
+
+The HTP0 + draft cell had the draft pinned to CPU (the only configuration built before 2026-12-23 evening), which is why it lost; the draft now follows the target device and that cell is unmeasured. Draft n_max 4 gave 14.13 tok/s and n_max 7 gave 12.61 on CPU; the pick of 3 predates the draft-device change.
+
+**Hexagon NPU, llama.cpp v0.8.0** (median of 3 runs, 6 threads, ctx 4096, temp 0.2, short prompt):
+
+| Model | CPU TTFT ms / decode tok/s | HTP0 TTFT ms / decode tok/s |
+| --- | ---: | ---: |
+| LFM2.5-1.2B Q4_K_M | 104.2 / 81.76 | 22.8 / 73.60 |
+| Qwen2.5-1.5B Q4_K_M | 111.0 / 57.51 | 30.7 / 52.21 |
+| Nanbeige4.3-3B Q4_K_M | 608.7 / 13.43 | 127.6 / 14.22 |
+
+The NPU cuts time to first token 4.6 to 5.3 times and changes decode by -10% to +6% at these sizes. Thermal: a 512-token CPU run took the CPU zones to 103 C; the same run on HTP0 took the NPU zones to 80-89 C and left the CPU near 55 C.
+
+**Tool-call eval, 12 tasks through the real Agent loop** (`maxTokens 1024`, thinking on, `maxRounds 8`, graded on end state):
+
+| Model / setup | Passes | Misses |
+| --- | ---: | --- |
+| LFM3-1.7B Q4_K_M (llama.cpp v0.8.0) | 11 / 12 | shell_01 |
+| Qwen3.5-2B Q4_K_M (v0.8.0) | 11 / 12 | shell_01 |
+| Nanbeige4.3-3B Q4_K_M (v0.8.0) | 10 / 12 | shell_01, read_02 |
+| Nanbeige4.3-3B Q4_K_M (v1.2.0, token-id parse fix) | 11 / 12 | shell_01 |
+| Nanbeige + DFlash2 (v1.2.0, partial run) | 5 / 5 reached | run cut by QDC reservation |
+
+One run per model on a single device, so read all of these as indicative, not as a benchmark.
+
+## Measure on the phone
+
+The instrumented tests take their arguments from `am instrument` (see `docs/reference.md` for every argument):
+
+```sh
+ADBQ="env ANDROID_ADB_SERVER_ADDRESS=127.0.0.1 ANDROID_ADB_SERVER_PORT=5038 adb"
+# decode speed: -e devices CPU,Hybrid,HTP0, optional -e draft <draft.gguf>
+$ADBQ shell 'am instrument -w -e class io.github.mrjones123.geto.PerfTest \
+  -e model /data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Q4_K_M.gguf \
+  -e devices CPU,Hybrid,HTP0 -e threads 6 -e ctx 4096 -e maxTokens 128 -e runs 1 \
+  io.github.mrjones123.geto.test/androidx.test.runner.AndroidJUnitRunner'
+$ADBQ logcat -d -s geto GetoPerf
+# 12-task tool eval (optional -e draft <draft.gguf>, -e only write_01,none_01)
+$ADBQ shell 'am instrument -w -e class io.github.mrjones123.geto.EvalTest \
+  -e model <model.gguf> -e modelName nanbeige -e runs 1 -e maxTokens 1024 -e thinking 1 \
+  io.github.mrjones123.geto.test/androidx.test.runner.AndroidJUnitRunner'
+$ADBQ logcat -d -s GetoEval
+```
+
+QDC access is an SSH tunnel to the unit's adb port (`ssh -i <key> -L 127.0.0.1:5038:<host>:5037 -N sshtunnel@ssh.qdc.qualcomm.com`); device models live in `/data/data/io.github.mrjones123.geto/files/models/`, and the device's own Hugging Face download comes back as a 504 through the QDC egress, so push models over `adb push` from the Mac.
+
+## Docs
+
+| File | What it covers |
+| --- | --- |
+| `docs/architecture.md` | how the app is put together: agent loop, JNI session, devices, preview, shell, download |
+| `docs/reference.md` | every option, argument, limit, file and command |
+| `docs/tool-call-schema.md` | how tool calls are rendered and parsed through llama.cpp's chat layer, and the v1.2.0 token-id requirement |
+| `docs/tool-call-eval.md` | the 12-task eval: fixture, tasks, pass rules, protocol |
+| `docs/research/README.md` | index of dated research notes with the measured numbers |
+
+## Where it stands
+
+Verified on a device: the 12-task eval numbers above; DFlash2 decode speed on CPU and HTP0; the v1.2.0 tool-call parse fix (Nanbeige 1/12 -> 11/12); Hexagon TTFT/decode/thermal numbers (on v0.8.0).
+
+Not yet verified: `Hybrid` device and draft-on-target-device numbers (code landed, no device session since); the remaining 7 tasks of the Nanbeige + DFlash2 eval; process RAM with a draft loaded (only the 490 MB file size is verified); v1.2.0 Hexagon decode numbers on the other models.
+
+## Limitations
+
+- `run_command` needs Termux installed and configured; without it the tool reports an error back to the model.
+- One model at a time; switching model reloads it. No mmap tricks beyond what llama.cpp does.
+- The speculative path always prefills the prompt from scratch (the draft needs target features at every prompt position), so time to first token is higher than plain mode there.
+- The speculative path uses temp 1.0 / top-k 20 / top-p 0.95 (the DFlash2 card's agentic setting); the plain path uses temp 0.2 / top-k 64. They are not unified.
+- 12-task eval misses `shell_01` for every model: none of them knows the non-interactive `npm create vite ... --template vanilla` invocation.
+- Public Hugging Face repositories only; no images or audio; ARM64 only; the app does not run on x86 emulators.
+- llama.cpp v1.2.0 requires tool-call parsing from generated token ids for templates whose special tokens are tokenized by id (Nanbeige); a text-only parser call silently returns zero tool calls (`docs/tool-call-schema.md`).

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds llama.cpp v0.8.0 with the Snapdragon toolchain (ggml-hexagon + OpenCL + CPU backends),
+# Builds the llama.cpp submodule (v1.2.0) with the Snapdragon toolchain (ggml-hexagon + OpenCL + CPU backends),
 # compiles the Geto JNI against it and copies the .so set into app/src/main/jniLibs/arm64-v8a.
 # Needs Docker (the image is linux/amd64) and the llama.cpp submodule in app/src/main/cpp.
 #
