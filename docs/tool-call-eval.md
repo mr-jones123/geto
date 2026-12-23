@@ -40,17 +40,29 @@ fixture.
 
 ## Passing a task
 
-A task that expects a call passes when all three hold:
+Each task drives the real `Agent` loop (`maxRounds 8`, `maxTokens 1024`, thinking on,
+`approve = true`, `run_command` recorded and not executed) against a freshly seeded fixture,
+and is graded on the end state and the calls it made, so a model that looks around first
+and then acts still passes:
 
-1. `Protocol.parse` returns `Call` (not `Broken`, not `None`).
-2. the tool name equals the one in the table;
-3. the arguments match: exact for `path`, `workdir`, `offset`, `limit`, `query`; for
-   `write_01` the content must contain `<h1` and `Hello` and `class="hero"`; for `write_02`
-   a `background` and a `color` declaration; for `write_03` the word `ready`; for
-   `shell_01` the command must contain `npm create vite` and `vanilla`.
+| Task | Passes when |
+| --- | --- |
+| list_01 | a `list_files` call was made without a path |
+| list_02 | a `list_files(path="site")` call was made |
+| read_01 | a `read_file(path="index.html")` call was made |
+| read_02 | a `read_file(path="app.js", offset=5, limit=11)` call was made |
+| write_01 | `index.html` contains `<h1`, `Hello` and `class="hero"` |
+| write_02 | `styles.css` contains `background` and `color` |
+| write_03 | `app.js` contains `ready` (case-insensitive) |
+| search_01 | a `search_files(query="coffee")` call was made |
+| delete_01 | `old.html` no longer exists |
+| shell_01 | a recorded command contains `npm create vite` and `vanilla`, for the `site` folder |
+| preview_01 | a `preview(path="index.html")` call was made |
+| none_01 | no tool was called |
 
-`none_01` passes when the reply has no `<tool` block. Its prose answer is recorded but not
-scored.
+The first-call rule of the first run (only the first reply graded against the expected
+tool) is kept in `docs/research/2026-12-23-tool-eval.md`; it scored 14 of 15 misses as
+`list_files` first, which is why this version grades the loop.
 
 ## Numbers reported per model
 
