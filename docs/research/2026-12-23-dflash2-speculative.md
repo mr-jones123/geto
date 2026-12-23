@@ -126,8 +126,8 @@ Re-measured on the phone (QDC `sa1146150`, SM8975, build with the fix):
   `list_01` and `list_02` were observed passing live but their logcat lines were dropped
   by the ring buffer during the 40-minute run, so the saved file has 10 of 12 lines.
 - `nb-v12spec` (DFlash2 attached, temp 1.0 / top-k 20 sampler): the reservation ran out
-  partway. The four tasks it reached (`list_01`, `list_02`, `read_01`, `read_02`) all
-  passed; each took 5-11 minutes, much slower than base (76-123 s) because the temp 1.0
+  after five tasks; all five passed (`list_01`, `list_02`, `read_01`, `read_02`,
+  `write_01`), each taking 5-13 minutes against 76-123 s for base, because the temp 1.0
   sampler makes the model take more rounds (8 calls on `list_01` against 1 for base).
-  The remaining eight tasks (`write_01`, `write_02`, `write_03`, `search_01`,
-  `delete_01`, `shell_01`, `preview_01`, `none_01`) still need a run with `-e only=...`.
+  The remaining seven (`write_02`, `write_03`, `search_01`, `delete_01`, `shell_01`,
+  `preview_01`, `none_01`) still need a run with `-e only=...`.
