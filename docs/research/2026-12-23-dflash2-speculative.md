@@ -91,3 +91,35 @@ HTP0 alone at 15.85.
   and the effect on the 12-task eval.
 - The sampler config differs between the spec path (1.0 / 20 / 0.95) and the normal path
   (0.2 / 64 / 0.95); decide whether to unify.
+
+
+## llama.cpp v1.2.0 broke tool-call parsing for Nanbeige, and the fix
+
+After the version bump the 12-task eval fell from 10/12 to 1/12 with `calls=0`: the model
+still emitted proper `<tool_call>` XML, but every reply came back as plain content. The
+parser code in the JNI had not changed; the difference is inside v1.2.0.
+
+Reproduced on the host against the real GGUF (template and tokenizer in the file):
+
+- Rendered prompt text is identical between v0.8.0 and v1.2.0 (3701 chars for a list_files
+  turn with all tools). Tokenization is not: v0.8.0 inserts a stray space token after
+  special tokens (`<|im_start|>`, `<think>`, `<tool_call>`), v1.2.0 does not.
+  Hugging Face `LlamaTokenizer` (add_prefix_space) gives the v1.2.0 token list, so v1.2.0
+  is the correct one.
+- v1.2.0's PEG parsers match special tokens (`<think>`, `<tool_call>`) by **token id**, not
+  by text: `common_peg_token_parser` fails when the input's token slot is `LLAMA_TOKEN_NULL`.
+  Feeding the reply as `common_chat_input(text)` (what the JNI did, and what worked on
+  v0.8.0) leaves every slot NULL, so the tool-call branch never matches and the whole
+  reply becomes `content`. `common_chat_input_tokenize()` cannot repair it for Nanbeige:
+  the SentencePiece prefix space makes the pieces differ from the text, so it falls back to
+  a token-less input.
+
+The fix in `nativeChatParse`: record each generated piece with its token id in a
+`common_chat_input` (`Session.last_reply`), the way llama-server's slot does, and set
+`parser_params.generation_prompt = common_chat_input_tokenize(vocab, generation_prompt)`
+so the prefilled `<think>` matches by id too. With that, the same reply parses to
+reasoning + `CALL list_files [{}]` on the host; text-only input gave zero calls.
+
+Not yet re-measured on the phone: the QDC reservation expired before the fixed build could
+run the 12-task eval again. The host reproduction covers the parse path; the device rerun
+of `nb-v12base` / `nb-v12spec` is the open confirmation.

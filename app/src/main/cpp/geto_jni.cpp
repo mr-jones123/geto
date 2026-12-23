@@ -45,6 +45,10 @@ struct Session {
     long long spec_drafted = 0;
     long long spec_accepted = 0;
     long long spec_steps = 0;
+    // The tokens of the last generation, piece and id, so the PEG parser matches
+    // special tokens by id (llama.cpp v1.2.0 matches p.token(...) against token ids, and
+    // Nanbeige's tokenizer does not round-trip back from text alone).
+    common_chat_input last_reply;
     std::atomic<bool> cancel{false};
     std::mutex mu;
 };
@@ -355,9 +359,10 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeChatParse(
         if (!gen.empty() && text.compare(0, gen.size(), gen) == 0) {
             text = text.substr(gen.size());
         }
-        common_chat_input input(text);
+        common_chat_input input = s->last_reply.text == text ? s->last_reply : common_chat_input(text);
         common_chat_parser_params parser_params(s->chat_params);
         parser_params.parser = s->chat_params.parser;
+        parser_params.generation_prompt = common_chat_input_tokenize(s->vocab, s->chat_params.generation_prompt);
         common_chat_msg msg = common_chat_parse(input, false, parser_params);
         common_json out = common_json::object();
         out["content"] = msg.content;
@@ -403,6 +408,7 @@ static jstring generate_speculative(
         if (np > 0) {
             std::string tok(piece.data(), static_cast<size_t>(np));
             out += tok;
+            s->last_reply.append(tok, id);
             jstring jtok = toJava(env, tok);
             env->CallVoidMethod(sink, onToken, jtok);
             env->DeleteLocalRef(jtok);
@@ -588,6 +594,7 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeGenerate(
     }
     int budget = static_cast<int>(maxTokens);
     if (budget > nCtx - n) budget = nCtx - n;
+    s->last_reply = common_chat_input();
     if (s->spec) {
         return generate_speculative(env, s, tokens, budget, sink);
     }
@@ -644,6 +651,7 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeGenerate(
         if (np > 0) {
             std::string tok(piece.data(), static_cast<size_t>(np));
             out += tok;
+            s->last_reply.append(tok, id);
             jstring jtok = toJava(env, tok);
             env->CallVoidMethod(sink, onToken, jtok);
             env->DeleteLocalRef(jtok);
