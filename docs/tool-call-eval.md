@@ -79,6 +79,7 @@ first-call grader is recorded in `docs/research/README.md`; its 15 misses were m
 | Nanbeige4.3-3B Q4_K_M, v1.2.0, SM8850 HTP0, `shell_01` only, `maxRounds 16`, commands executed | 0 / 1 | shell_01 | `docs/research/2026-12-24-bench-sm8850/shell01-r16-exec.json` |
 | Nanbeige4.3-3B Q4_K_M, v1.2.0, SM8975 HTP0, fixed eval (shim, outcome grading) | 11 / 12 | shell_01 (subfolder grader) | `docs/research/2026-12-24-bench-sa1148742/eval-htp0b.json` |
 | Nanbeige4.3-3B Q4_K_M, v1.2.0, SM8975 HTP0, `shell_01` only, subfolder accepted | 1 / 1 | - | `docs/research/2026-12-24-bench-sa1148742/shell01-fixed.json` |
+| Nanbeige4.3-3B Q4_K_M, v1.2.0, SM8975 HTP0, full rerun with the final grader | **12 / 12** | - | `docs/research/2026-12-24-bench-sa1148742/eval-htp0c.json` |
 
 The v1.2.0 build without the token-id parse fix scored 1 / 12 (all `calls=0`); the parse
 rule and the host reproduction are in `docs/tool-call-schema.md`.

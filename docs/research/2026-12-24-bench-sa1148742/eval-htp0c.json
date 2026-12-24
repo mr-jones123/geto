@@ -1,0 +1,93 @@
+{
+  "label": "eval-htp0c",
+  "class": "io.github.mrjones123.geto.EvalTest",
+  "model": "/data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Q4_K_M.gguf",
+  "args": [
+    "device=HTP0",
+    "runs=1",
+    "maxTokens=1024",
+    "thinking=1",
+    "modelName=nanbeige-htp0"
+  ],
+  "started": "2026-12-25T00:14:17",
+  "duration_s": 556.1,
+  "exit_code": 0,
+  "device_info": {
+    "props": [
+      "SM8975",
+      "17",
+      "MemTotal:       15572396 kB"
+    ]
+  },
+  "quality": {
+    "eval": {
+      "pass": 12,
+      "total": 12
+    }
+  },
+  "speed": {
+    "eval_ms": 547378
+  },
+  "memory": {
+    "peak_rss_mb": 337.3,
+    "peak_hwm_mb": 759.3,
+    "min_mem_available_mb": 11661.3
+  },
+  "battery": {
+    "capacity_start": 100.0,
+    "capacity_end": 100.0,
+    "voltage_mean_v": 8.41,
+    "current_mean_ma": 3.4,
+    "current_max_ma": 9.0,
+    "power_mean_w": 0.03,
+    "energy_j": 15.88,
+    "energy_mwh": 4.41,
+    "charge_delta_mah": 0.0
+  },
+  "thermal": {
+    "cpu": {
+      "start": 49.6,
+      "peak": 80.7,
+      "peak_zone": "cpu-1-0",
+      "end": 74.5
+    },
+    "modem": {
+      "start": 50.4,
+      "peak": 87.4,
+      "peak_zone": "mdmss-3",
+      "end": 87.1
+    },
+    "npu": {
+      "start": 48.2,
+      "peak": 104.1,
+      "peak_zone": "nspvxu-1",
+      "end": 95.0
+    },
+    "other": {
+      "start": 51.2,
+      "peak": 77.5,
+      "peak_zone": "gpu-2-0",
+      "end": 76.8
+    },
+    "gpu": {
+      "start": 49.0,
+      "peak": 72.1,
+      "peak_zone": "gpuss-0",
+      "end": 72.1
+    },
+    "ddr": {
+      "start": 49.5,
+      "peak": 79.6,
+      "peak_zone": "ddr",
+      "end": 79.0
+    },
+    "sys": {
+      "start": 49.5,
+      "peak": 72.5,
+      "peak_zone": "sys-therm-4",
+      "end": 72.5
+    }
+  },
+  "samples": 58,
+  "instrument_tail": "io.github.mrjones123.geto.EvalTest:.\n\nTime: 550.409\n\nOK (1 test)"
+}

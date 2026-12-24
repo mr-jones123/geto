@@ -450,6 +450,11 @@ What it shows:
   create vite@latest . -- --template vanilla --yes`). The earlier `shell_01` misses were the
   missing toolchain and the missing feedback; with a working npm the model reaches the
   scaffolder.
+- A full 12-task rerun with the final grader (`eval-htp0c`) scored **12/12** in 556.1 s
+  (`shell_01` 8 calls, 74.6 s), the first clean 12/12; thermal peak NPU 104.1 C, CPU 80.7 C,
+  process RSS 337 MB / VmHWM 759 MB. An isolated `write_01` rerun produced no tool call once
+  (1024 thinking tokens, empty reply) before passing on the next attempt, so single-task
+  sampling variance is real.
 - A first full run scored `write_02` as failed because the CSS comments broke the body
   grader (`/* dark */ color: #ffffff` had the comment in the property name); the grader now
   strips comments and `write_02` passes (5 to 6 calls, 42 to 50 s). The end-of-run `logcat
