@@ -132,6 +132,23 @@ class NativeLlama(
         if (h != 0L) nativeCancel(h)
     }
 
+    /** True when the loaded model is a decision model (LiquidAI d1 / LFM3-D1). */
+    fun isDecision(): Boolean {
+        val h = handle
+        return h != 0L && nativeIsDecision(h)
+    }
+
+    /**
+     * Answers decision questions about [stateJson] in one forward pass, no generation.
+     * Throws IllegalArgumentException with the native message on a bad prompt (too long,
+     * bad question) and IllegalStateException when the model is not a decision model.
+     */
+    suspend fun decide(stateJson: String, questionsJson: String): String = withContext(generationLane) {
+        val h = handle
+        check(h != 0L) { "No model is loaded." }
+        nativeDecide(h, stateJson, questionsJson)
+    }
+
     private external fun nativeInit(libDir: String)
     private external fun nativeDevices(): String
     private external fun nativeLoad(path: String, nCtx: Int, nThreads: Int, gpuLayers: Int, device: String?, draftPath: String?): Long
@@ -140,6 +157,8 @@ class NativeLlama(
     private external fun nativeChatParse(handle: Long, text: String): String
     private external fun nativeGenerate(handle: Long, prompt: String, maxTokens: Int, sink: TokenSink): String
     private external fun nativeCancel(handle: Long)
+    private external fun nativeIsDecision(handle: Long): Boolean
+    private external fun nativeDecide(handle: Long, stateJson: String, questionsJson: String): String
 
     companion object {
         init {

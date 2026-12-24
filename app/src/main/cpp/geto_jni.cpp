@@ -3,9 +3,13 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdlib>
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstring>
+#include <map>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -49,6 +53,13 @@ struct Session {
     // special tokens by id (llama.cpp v1.2.0 matches p.token(...) against token ids, and
     // Nanbeige's tokenizer does not round-trip back from text alone).
     common_chat_input last_reply;
+    // Decision models (LFM3-D1): the "systemone" template, the control-token spellings that
+    // get broken in the prompt (quoted_spellings / quoted_first), and the softmax temperatures.
+    bool is_decision = false;
+    std::shared_ptr<const common_chat_template> decision_tmpl;
+    std::vector<std::string> quoted_spellings;
+    std::string quoted_first;
+    std::map<std::string, float> decision_temps;
     std::atomic<bool> cancel{false};
     std::mutex mu;
 };
@@ -119,6 +130,258 @@ jstring toJava(JNIEnv * env, const std::string & s) {
     }
     return env->NewString(out.data(), static_cast<jsize>(out.size()));
 }
+
+
+// ---- decision models (LFM3-D1) ----
+
+
+std::string metaStr(const llama_model * model, const std::string & key) {
+    char buf[256];
+    const int32_t n = llama_model_meta_val_str(model, key.c_str(), buf, sizeof(buf));
+    return n < 0 ? "" : std::string(buf, static_cast<size_t>(n));
+}
+
+// Texts of the tokens carrying attrs, longest first; quoted_first holds their leading
+// characters so d1_break can skip a position that cannot start a spelling.
+void initQuotedSpellings(Session * s, uint32_t attrs, size_t minSize) {
+    const llama_vocab * vocab = s->vocab;
+    for (llama_token id = 0; id < llama_vocab_n_tokens(vocab); id++) {
+        if (llama_vocab_get_attr(vocab, id) & attrs) {
+            const std::string text = llama_vocab_get_text(vocab, id);
+            if (text.size() >= minSize) s->quoted_spellings.push_back(text);
+        }
+    }
+    std::stable_sort(s->quoted_spellings.begin(), s->quoted_spellings.end(),
+                     [](const std::string & a, const std::string & b) { return a.size() > b.size(); });
+    for (const auto & sp : s->quoted_spellings) {
+        if (s->quoted_first.find(sp[0]) == std::string::npos) s->quoted_first += sp[0];
+    }
+}
+
+// A zero-width space after the first character of each quoted spelling, so text from the
+// request is not tokenized as a control token.
+std::string d1Break(const Session * s, const std::string & text) {
+    static const std::string zwsp = "\xE2\x80\x8B";
+    std::string cur = text;
+    for (bool changed = true; changed;) {
+        changed = false;
+        std::string out;
+        for (size_t i = 0; i < cur.size();) {
+            const std::string * hit = nullptr;
+            if (s->quoted_first.find(cur[i]) != std::string::npos) {
+                for (const auto & sp : s->quoted_spellings) {
+                    if (cur.compare(i, sp.size(), sp) == 0) { hit = &sp; break; }
+                }
+            }
+            if (hit == nullptr) { out += cur[i++]; continue; }
+            const unsigned char c = static_cast<unsigned char>((*hit)[0]);
+            const size_t n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+            out += hit->substr(0, n) + zwsp + hit->substr(n);
+            i += hit->size();
+            changed = true;
+        }
+        cur = std::move(out);
+    }
+    return cur;
+}
+
+common_json decisionEscape(const Session * s, const common_json & val, int depth = 0) {
+    if (depth >= 128) throw std::invalid_argument("JSON is nested too many levels deep");
+    if (val.is_string()) return d1Break(s, val.get<std::string>());
+    if (val.is_array()) {
+        common_json out = common_json::array();
+        for (auto it = val.begin(); it != val.end(); ++it) out.push_back(decisionEscape(s, it.value(), depth + 1));
+        return out;
+    }
+    if (val.is_object()) {
+        common_json out = common_json::object();
+        for (const auto & kv : val.items()) out[d1Break(s, kv.key())] = decisionEscape(s, kv.value(), depth + 1);
+        return out;
+    }
+    return val;
+}
+
+llama_tokens singleTokens(const llama_vocab * vocab, const std::vector<std::string> & forms) {
+    llama_tokens out;
+    for (const auto & form : forms) {
+        const auto toks = common_tokenize(vocab, form, false, false);
+        if (toks.size() == 1 && std::find(out.begin(), out.end(), toks[0]) == out.end()) out.push_back(toks[0]);
+    }
+    return out;
+}
+
+struct DecisionOption {
+    std::string key;
+    common_json description; // null, or a string
+};
+
+struct DecisionQuestion {
+    std::string id;
+    bool is_noul = false;
+    std::string instructions;
+    std::vector<DecisionOption> options; // in the order of the model outputs
+};
+
+// Label text and token group of each option, as d1_labels builds them for LFM3-D1.
+void d1Labels(const llama_vocab * vocab, const DecisionQuestion & q,
+              std::vector<std::string> & texts, std::vector<llama_tokens> & groups) {
+    const size_t n_options = q.options.size();
+    if (q.is_noul) {
+        for (const auto & opt : q.options) {
+            llama_tokens group = opt.key == "true" ? singleTokens(vocab, {"yes", "Yes", "YES"})
+                                                    : singleTokens(vocab, {"no", "No", "NO"});
+            if (group.empty()) throw std::runtime_error("decision label is not a single token: " + opt.key);
+            texts.push_back(opt.key);
+            groups.push_back(group);
+        }
+        return;
+    }
+
+    bool is_letters = true;
+    for (const auto & opt : q.options) is_letters = is_letters && opt.key.size() == 1 && std::isalpha(static_cast<unsigned char>(opt.key[0]));
+
+    std::vector<std::string> codes;
+    for (size_t i = 0; i < n_options; i++) {
+        if (is_letters) codes.push_back(q.options[i].key);
+        else if (n_options <= 26) codes.push_back(std::string(1, static_cast<char>('A' + i)));
+        else codes.push_back(i < 26 ? std::string(1, static_cast<char>('A' + i))
+                                    : std::string{static_cast<char>('A' + (i - 26) / 26), static_cast<char>('A' + (i - 26) % 26)});
+    }
+
+    std::vector<std::string> pool;
+    for (char c = 'A'; c <= 'Z'; c++) pool.push_back(std::string(1, c));
+    for (int i = 0; i < 100; i++) pool.push_back(string_format("%02d", i));
+    for (char c = 'a'; c <= 'z'; c++) pool.push_back(std::string(1, c));
+    for (int i = 0; i < 200; i++) pool.push_back(string_format("#%d", i));
+    for (char a = 'A'; a <= 'Z'; a++) for (char b = 'A'; b <= 'Z'; b++) pool.push_back(std::string{a, b});
+
+    llama_tokens used;
+    auto take = [&](const std::string & code) {
+        const auto toks = common_tokenize(vocab, code, false, false);
+        if (toks.size() != 1 || std::find(used.begin(), used.end(), toks[0]) != used.end()) return false;
+        used.push_back(toks[0]);
+        llama_tokens group = {toks[0]};
+        for (const llama_token tok : singleTokens(vocab, {" " + code})) if (tok != toks[0]) group.push_back(tok);
+        texts.push_back(code);
+        groups.push_back(group);
+        return true;
+    };
+    for (const auto & code : codes) {
+        bool is_taken = take(code);
+        for (size_t i = 0; !is_taken && i < pool.size(); i++) is_taken = take(pool[i]);
+        if (!is_taken) throw std::invalid_argument(string_format("no single-token label left for %zu options", n_options));
+    }
+}
+
+std::string renderDecisionPrompt(const std::shared_ptr<const common_chat_template> & tmpl,
+                                 const std::vector<std::string> & texts, const DecisionQuestion & q,
+                                 const common_json & state);
+
+// Runs the "systemone" template prog over an input object, as server-decision render() does.
+std::string runDecisionTemplate(const std::shared_ptr<const common_chat_template> & tmpl, const common_json & inp) {
+    jinja::context ctx(tmpl->source());
+    jinja::global_from_json(ctx, inp, false);
+    jinja::runtime runtime(ctx);
+    const jinja::value results = runtime.execute(tmpl->prog);
+    return jinja::runtime::gather_string_parts(results)->as_string().str();
+}
+
+// Builds the render() input and runs the template over it.
+std::string renderDecisionPrompt(const Session * s, const std::vector<std::string> & texts,
+                                 const DecisionQuestion & q, const common_json & state) {
+    common_json options = common_json::array();
+    for (size_t i = 0; i < q.options.size(); i++) {
+        common_json opt = common_json::object();
+        opt["key"] = q.options[i].key;
+        opt["description"] = q.options[i].description;
+        opt["label"] = texts[i];
+        options.push_back(opt);
+    }
+    common_json inp = common_json::object();
+    inp["id"] = q.id;
+    inp["type"] = q.is_noul ? "noul" : "choice";
+    inp["instructions"] = q.instructions;
+    inp["state"] = state;
+    inp["options"] = options;
+    inp = decisionEscape(s, inp);
+    inp["images"] = common_json::array();
+    return runDecisionTemplate(s->decision_tmpl, inp);
+}
+
+// Renders one lone question with the model's "systemone" template, following render().
+std::string renderDecision(const Session * s, const DecisionQuestion & q, const common_json & state) {
+    std::vector<std::string> texts;
+    std::vector<llama_tokens> groups;
+    d1Labels(s->vocab, q, texts, groups);
+    return renderDecisionPrompt(s, texts, q, state);
+}
+
+float decisionTemperature(const Session * s, const DecisionQuestion & q) {
+    const size_t n = q.options.size();
+    const std::string type_name = q.is_noul ? "noul" : "choice";
+    const std::string bucket = q.is_noul ? "2" : n <= 2 ? "2" : n <= 5 ? "3_5" : n <= 10 ? "6_10" : "11";
+    for (const auto & name : {type_name + "." + bucket, type_name}) {
+        const auto it = s->decision_temps.find(name);
+        if (it != s->decision_temps.end()) return it->second;
+    }
+    return 1.0f;
+}
+
+int decodeDecisionTokens(llama_context * ctx, const std::vector<llama_token> & tokens) {
+    common_batch cb(ctx);
+    for (size_t k = 0; k < tokens.size(); k++) {
+        cb.add(tokens[k], static_cast<llama_pos>(k), 0, k + 1 == tokens.size());
+    }
+    return llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, cb.get());
+}
+
+// Reads name -> {type, instructions, criteria} into questions, rejecting bad input.
+std::vector<DecisionQuestion> parseDecisionQuestions(const common_json & questions) {
+    if (!questions.is_object() || questions.empty()) {
+        throw std::invalid_argument("\"questions\" must be a non-empty object");
+    }
+    std::vector<DecisionQuestion> out;
+    for (const auto & kv : questions.items()) {
+        const std::string & name = kv.key();
+        const common_json & q = kv.value();
+        auto err = [&](const std::string & msg) { return std::invalid_argument("questions." + name + ": " + msg); };
+        if (!q.is_object()) throw err("must be an object");
+        if (!q.contains("instructions") || !q.at("instructions").is_string()) {
+            throw err("\"instructions\" must be a string");
+        }
+        const std::string type_name = q.contains("type") && q.at("type").is_string() ? q.at("type").get<std::string>() : "";
+
+        DecisionQuestion question;
+        question.id = name;
+        question.instructions = q.at("instructions").get<std::string>();
+
+        if (type_name == "choice") {
+            if (!q.contains("criteria") || !q.at("criteria").is_object() || q.at("criteria").empty()) {
+                throw err("\"criteria\" must be a non-empty object");
+            }
+            for (const auto & opt : q.at("criteria").items()) {
+                if (!opt.value().is_null() && !opt.value().is_string()) {
+                    throw err("option descriptions must be strings or null");
+                }
+                question.options.push_back({opt.key(), opt.value()});
+            }
+            if (question.options.size() > 255) {
+                throw err(string_format("too many options (%zu), at most 255", question.options.size()));
+            }
+            if (question.options.empty()) throw err("\"criteria\" must have at least 1 option");
+        } else if (type_name == "noul") {
+            question.is_noul = true;
+            // noul_true_first is set for LFM3-D1: the options are [true, false]
+            question.options.push_back({"true", common_json(nullptr)});
+            question.options.push_back({"false", common_json(nullptr)});
+        } else {
+            throw err("\"type\" must be one of: choice, noul");
+        }
+        out.push_back(std::move(question));
+    }
+    return out;
+}
+
 
 } // namespace
 
@@ -221,10 +484,17 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
         LOGE("could not load the model from %s", file.c_str());
         return 0;
     }
+    const common_decision_type decision_type = common_get_decision_type(model);
+    const bool is_decision = decision_type == COMMON_DECISION_TYPE_LFM3_D1;
+    if (is_decision && llama_model_chat_template(model, "systemone") == nullptr) {
+        LOGE("decision model has no \"systemone\" template");
+        llama_model_free(model);
+        return 0;
+    }
     llama_context_params cp = llama_context_default_params();
     cp.n_ctx = static_cast<uint32_t>(nCtx);
-    cp.n_batch = 512;
-    cp.n_ubatch = 512;
+    cp.n_batch = is_decision ? static_cast<uint32_t>(std::min<int>(nCtx, 8192)) : 512;
+    cp.n_ubatch = is_decision ? static_cast<uint32_t>(std::min<int>(nCtx, 8192)) : 512;
     cp.n_seq_max = 1;
     cp.n_threads = nThreads;
     cp.n_threads_batch = nThreads;
@@ -242,13 +512,36 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
     s->model = model;
     s->ctx = ctx;
     s->vocab = llama_model_get_vocab(model);
-    s->sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
-    llama_sampler_chain_add(s->sampler, llama_sampler_init_top_k(64));
-    llama_sampler_chain_add(s->sampler, llama_sampler_init_top_p(0.95f, 1));
-    llama_sampler_chain_add(s->sampler, llama_sampler_init_temp(0.2f));
-    llama_sampler_chain_add(s->sampler, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+    s->n_batch = static_cast<int>(cp.n_batch);
+    if (is_decision) {
+        s->is_decision = true;
+        s->decision_tmpl = std::make_shared<const common_chat_template>(llama_model_chat_template(model, "systemone"), "", "");
+        initQuotedSpellings(s, LLAMA_TOKEN_ATTR_CONTROL, 2);
+        const std::string prefixTemp = metaStr(model, "general.architecture") + ".decision.temperature.";
+        for (int32_t i = 0; i < llama_model_meta_count(model); i++) {
+            char key[256];
+            char val[64];
+            if (llama_model_meta_key_by_index(model, i, key, sizeof(key)) < 0 || !string_starts_with(key, prefixTemp)) continue;
+            if (llama_model_meta_val_str_by_index(model, i, val, sizeof(val)) < 0) continue;
+            const float temp = std::strtof(val, nullptr);
+            if (temp <= 0.0f) {
+                LOGE("invalid decision temperature: %s = %s", key, val);
+                llama_free(ctx);
+                llama_model_free(model);
+                delete s;
+                return 0;
+            }
+            s->decision_temps[std::string(key).substr(prefixTemp.size())] = temp;
+        }
+    } else {
+        s->sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
+        llama_sampler_chain_add(s->sampler, llama_sampler_init_top_k(64));
+        llama_sampler_chain_add(s->sampler, llama_sampler_init_top_p(0.95f, 1));
+        llama_sampler_chain_add(s->sampler, llama_sampler_init_temp(0.2f));
+        llama_sampler_chain_add(s->sampler, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+    }
 
-    if (!draftFile.empty()) {
+    if (!draftFile.empty() && !is_decision) {
         try {
             common_params cparams;
             cparams.n_ctx = nCtx;
@@ -695,4 +988,145 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeGenerate(
         if (llama_decode(s->ctx, batch) != 0) break;
     }
     return toJava(env, out);
+}
+
+float round5(double v) {
+    return static_cast<float>(std::round(v * 100000.0) / 100000.0);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_mrjones123_geto_llm_NativeLlama_nativeIsDecision(
+        JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
+    auto * s = reinterpret_cast<Session *>(handle);
+    return (s != nullptr && s->is_decision) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_io_github_mrjones123_geto_llm_NativeLlama_nativeDecide(
+        JNIEnv * env, jobject /*thiz*/, jlong handle, jstring stateJson, jstring questionsJson) {
+    auto * s = reinterpret_cast<Session *>(handle);
+    if (s == nullptr || s->ctx == nullptr) {
+        return toJava(env, "Error: no model is loaded.");
+    }
+    std::lock_guard<std::mutex> lock(s->mu);
+    if (!s->is_decision || !s->decision_tmpl) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), "the loaded model is not a decision model");
+        return nullptr;
+    }
+    const int nCtx = static_cast<int>(llama_n_ctx(s->ctx));
+    const int nBatch = s->n_batch;
+
+    std::vector<DecisionQuestion> questions;
+    common_json state;
+    try {
+        state = common_json::parse(fromJava(env, stateJson));
+    } catch (const std::exception & e) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"),
+                      (std::string("invalid state JSON: ") + e.what()).c_str());
+        return nullptr;
+    }
+    try {
+        questions = parseDecisionQuestions(common_json::parse(fromJava(env, questionsJson)));
+    } catch (const std::invalid_argument & e) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), e.what());
+        return nullptr;
+    } catch (const std::exception & e) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"),
+                      (std::string("invalid questions JSON: ") + e.what()).c_str());
+        return nullptr;
+    }
+
+    common_json out = common_json::object();
+    llama_memory_t mem = llama_get_memory(s->ctx);
+    for (const auto & q : questions) {
+        std::string prompt;
+        std::vector<std::string> texts;
+        std::vector<llama_tokens> groups;
+        std::vector<llama_token> tokens;
+        try {
+            prompt = renderDecision(s, q, state);
+            d1Labels(s->vocab, q, texts, groups);
+        } catch (const std::invalid_argument & e) {
+            env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), e.what());
+            return nullptr;
+        } catch (const std::exception & e) {
+            env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), e.what());
+            return nullptr;
+        }
+        tokens = common_tokenize(s->vocab, prompt, false, true);
+        const size_t limit = static_cast<size_t>(nCtx < nBatch ? nCtx : nBatch);
+        if (tokens.size() > limit) {
+            const std::string msg = "decision prompt is " + std::to_string(tokens.size()) +
+                                    " tokens, limit is " + std::to_string(limit);
+            env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), msg.c_str());
+            return nullptr;
+        }
+        if (tokens.empty()) {
+            env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), "decision prompt is empty");
+            return nullptr;
+        }
+
+        llama_memory_clear(mem, true);
+        s->cached.clear();
+        const int rc = decodeDecisionTokens(s->ctx, tokens);
+        if (rc != 0) {
+            llama_memory_clear(mem, true);
+            env->ThrowNew(env->FindClass("java/lang/RuntimeException"),
+                          ("decision decode failed (code " + std::to_string(rc) + ")").c_str());
+            return nullptr;
+        }
+        const float * logits = llama_get_logits_ith(s->ctx, -1);
+        if (logits == nullptr) {
+            env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "decision logits unavailable");
+            return nullptr;
+        }
+
+        const size_t n = groups.size();
+        std::vector<double> scores(n, -INFINITY);
+        for (size_t o = 0; o < n; o++) {
+            float best = -INFINITY;
+            for (const llama_token tok : groups[o]) {
+                if (tok >= 0) best = std::max(best, logits[tok]);
+            }
+            if (std::isnan(best) || best == INFINITY) {
+                llama_memory_clear(mem, true);
+                env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "the model could not evaluate the decision");
+                return nullptr;
+            }
+            scores[o] = best;
+        }
+
+        const float temp = decisionTemperature(s, q);
+        const double t = temp <= 0.0f ? 1.0 : static_cast<double>(temp);
+        double logitMax = -INFINITY;
+        for (const double sc : scores) logitMax = std::max(logitMax, sc);
+        std::vector<double> probs(n, 0.0);
+        double sum = 0.0;
+        for (size_t i = 0; i < n; i++) {
+            probs[i] = std::exp((scores[i] - logitMax) / t);
+            sum += probs[i];
+        }
+        for (size_t i = 0; i < n; i++) probs[i] /= sum;
+
+        common_json ans = common_json::object();
+        if (q.is_noul) {
+            ans["type"] = "noul";
+            double pTrue = 0.0;
+            for (size_t i = 0; i < n; i++) if (q.options[i].key == "true") pTrue = probs[i];
+            ans["noul"] = round5(pTrue);
+        } else {
+            size_t best = 0;
+            for (size_t i = 1; i < n; i++) if (probs[i] > probs[best]) best = i;
+            common_json probabilities = common_json::object();
+            for (size_t i = 0; i < n; i++) probabilities[q.options[i].key] = round5(probs[i]);
+            ans["type"] = "choice";
+            ans["choice"] = q.options[best].key;
+            ans["confidence"] = round5(probs[best]);
+            ans["probabilities"] = probabilities;
+        }
+        out[q.id] = ans;
+    }
+    llama_memory_clear(mem, true);
+    s->cached.clear();
+    return toJava(env, out.dump());
 }
