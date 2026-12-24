@@ -13,6 +13,7 @@ data class UiNode(
     val editable: Boolean = false,
     val enabled: Boolean = true,
     val focused: Boolean = false,
+    val viewId: String = "",
 )
 
 /** One observation: the app package, screen size and nodes in document order. */

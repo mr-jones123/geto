@@ -42,7 +42,15 @@ ACTION_FIELDS = {
     "wait": (),
 }
 
-TEXT_FIELDS = {3: "class_name", 4: "desc", 5: "hint", 6: "pkg", 7: "text"}
+TEXT_FIELDS = {
+    3: "class_name",
+    4: "desc",
+    5: "hint",
+    6: "pkg",
+    7: "text",
+    10: "view_id",
+    31: "tooltip",
+}
 BOOL_FIELDS = {
     14: "clickable",
     15: "editable",
@@ -75,6 +83,8 @@ class WireNode:
     role: str = ""
     desc: str = ""
     hint: str = ""
+    tooltip: str = ""
+    view_id: str = ""
     pkg: str = ""
     text: str = ""
     clickable: bool = False
@@ -312,7 +322,8 @@ class Exporter:
             "id": node.id,
             "role": node.role,
             "text": node.text,
-            "desc": node.desc or node.hint,
+            "desc": node.desc or node.hint or node.tooltip,
+            "viewId": node.view_id.rsplit("/", 1)[-1],
             "b": list(node.b),
             "clickable": node.clickable,
             "longClickable": node.long_clickable,
@@ -397,6 +408,7 @@ class Exporter:
         episode = next(iter(self.int_values(example.get("episode_id", []))), None)
         if episode not in test_ids:
             return []
+        rows = []
         for step, raw in enumerate(self.bytes_values(example["actions"])):
             action = json.loads(raw)
             kind = action.get("action_type")
@@ -405,8 +417,8 @@ class Exporter:
             row = self.make_row(example, RowJob(episode, step, action, kind))
             if row is not None:
                 counts[kind] += 1
-                return [row]
-        return []
+                rows.append(row)
+        return rows
 
     def load_test_ids(self):
         split = json.load(urllib.request.urlopen(self.base + "splits.json", timeout=self.timeout))

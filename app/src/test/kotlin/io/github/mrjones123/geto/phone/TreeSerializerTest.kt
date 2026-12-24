@@ -20,7 +20,8 @@ class TreeSerializerTest {
         editable: Boolean = false,
         enabled: Boolean = true,
         focused: Boolean = false,
-    ) = UiNode(id, role, text, desc, bounds, clickable, longClickable, scrollable, editable, enabled, focused)
+        viewId: String = "",
+    ) = UiNode(id, role, text, desc, bounds, clickable, longClickable, scrollable, editable, enabled, focused, viewId)
 
     private val screen = Screen("com.app", 100, 200, emptyList())
 
@@ -71,7 +72,7 @@ class TreeSerializerTest {
     fun buildsTapAndHoldDescriptions() {
         val offered = node(id = 1, text = "  Save  ", desc = "Save button", clickable = true, bounds = listOf(1, 2, 3, 4))
         val holdable = node(id = 2, role = "ImageView", longClickable = true, bounds = listOf(5, 6, 7, 8))
-        val plain = node(id = 3, text = "Plain", bounds = listOf(9, 10, 11, 12))
+        val plain = node(id = 3, text = "Plain", clickable = true, bounds = listOf(9, 10, 11, 12))
         val options = TreeSerializer.serialize(Screen("com.app", 100, 200, listOf(offered, holdable, plain))).options
         assertEquals("tap:0" to "tap Button \"Save button\" at 1,2,3,4", options[0])
         assertEquals("tap:1" to "tap ImageView at 5,6,7,8", options[1])
@@ -83,11 +84,22 @@ class TreeSerializerTest {
 
     @Test
     fun labelIsTheLongerTrimmedTextOrDesc() {
-        val byText = node(id = 1, text = "Longer text", desc = "Short")
-        val byDesc = node(id = 2, text = "Short", desc = "Longer desc")
+        val byText = node(id = 1, text = "Longer text", desc = "Short", clickable = true)
+        val byDesc = node(id = 2, text = "Short", desc = "Longer desc", clickable = true)
         val options = TreeSerializer.serialize(Screen("com.app", 100, 200, listOf(byText, byDesc))).options
         assertTrue(options[0].second.contains("\"Longer text\""))
         assertTrue(options[1].second.contains("\"Longer desc\""))
+    }
+
+    @Test
+    fun nonInteractiveNodesStayInStateAndGetTapOptions() {
+        val static = node(id = 1, role = "TextView", text = "Header", clickable = false, bounds = listOf(1, 2, 3, 4))
+        val button = node(id = 2, role = "Button", text = "Go", clickable = true, bounds = listOf(5, 6, 7, 8))
+        val result = TreeSerializer.serialize(Screen("com.app", 100, 200, listOf(static, button)))
+        assertEquals(2, result.candidates.size)
+        assertTrue(result.stateJson.contains("\"text\":\"Header\""))
+        assertTrue(result.options.any { it.first == "tap:1" })
+        assertTrue(result.options.any { it.first == "tap:0" })
     }
 
     @Test
@@ -138,6 +150,30 @@ class TreeSerializerTest {
             listOf("id", "role", "text", "desc", "b", "clickable", "longClickable", "scrollable", "editable", "focused"),
             node.keys.toList(),
         )
+    }
+
+
+    @Test
+    fun viewIdLabelsBlankNodesAndDisambiguatesOptions() {
+        val blank = node(id = 1, role = "ImageView", bounds = listOf(1, 2, 3, 4), clickable = true, viewId = "fab")
+        val labeled = node(id = 2, text = "Save", bounds = listOf(5, 6, 7, 8), clickable = true, viewId = "save_btn")
+        val result = TreeSerializer.serialize(Screen("com.app", 100, 200, listOf(blank, labeled)))
+        assertEquals("tap:0" to "tap ImageView id:fab at 1,2,3,4", result.options[0])
+        assertEquals("tap:1" to "tap Button \"Save\" id:save_btn at 5,6,7,8", result.options[1])
+        assertTrue(result.stateJson.contains("\"id\":0,\"role\":\"ImageView\",\"text\":\"\",\"desc\":\"\",\"viewId\":\"fab\""))
+    }
+
+    @Test
+    fun clipsLongTextAndCollapsesWhitespace() {
+        val long = "Line one\n\n\t" + "word ".repeat(40)
+        val input = node(id = 1, text = long, bounds = listOf(1, 2, 3, 4), clickable = true)
+        val result = TreeSerializer.serialize(Screen("com.app", 100, 200, listOf(input)))
+        val option = result.options[0].second
+        val shown = option.substringAfter('"').substringBefore('"')
+        assertEquals(80, shown.length)
+        assertTrue(shown.endsWith("..."))
+        assertTrue(option.contains("at 1,2,3,4"))
+        assertTrue(result.stateJson.contains("\"text\":\"${shown}\""))
     }
 
     @Test

@@ -7,6 +7,8 @@ import kotlinx.serialization.json.buildJsonObject
 /** Turns one screen into the d1 state JSON and the choice options, deterministically. */
 object TreeSerializer {
     private const val MAX_CANDIDATES = 80
+    private const val MAX_TEXT = 80
+    private val SPACES = Regex("\\s+")
 
     private val GLOBALS = listOf(
         "scroll:down" to "scroll the screen down",
@@ -59,17 +61,31 @@ object TreeSerializer {
         return picked.take(MAX_CANDIDATES).sorted().map { nodes[it] }
     }
 
+    private fun clip(value: String): String {
+        val flat = value.trim().replace(SPACES, " ")
+        return if (flat.length <= MAX_TEXT) flat else flat.take(MAX_TEXT - 3) + "..."
+    }
+
     private fun label(node: UiNode): String {
-        val text = node.text.trim()
-        val desc = node.desc.trim()
+        val text = clip(node.text)
+        val desc = clip(node.desc)
         return if (text.length > desc.length) text else desc
+    }
+
+    private fun details(node: UiNode): String {
+        val name = label(node)
+        val id = node.viewId.trim().takeIf { it.isNotEmpty() }?.let { " id:${clip(it)}" } ?: ""
+        return when {
+            name.isNotEmpty() -> "${node.role} \"$name\"$id"
+            id.isNotEmpty() -> "${node.role}$id"
+            else -> node.role
+        }
     }
 
     private fun candidateOptions(candidate: Candidate): List<Pair<String, String>> {
         val node = candidate.node
         val bounds = node.bounds.joinToString(",")
-        val name = label(node)
-        val what = if (name.isBlank()) node.role else "${node.role} \"$name\""
+        val what = details(node)
         val options = mutableListOf("tap:${candidate.id}" to "tap $what at $bounds")
         if (node.longClickable) options += "hold:${candidate.id}" to "long press $what at $bounds"
         return options
@@ -79,8 +95,9 @@ object TreeSerializer {
         val node = candidate.node
         put("id", JsonPrimitive(candidate.id))
         put("role", JsonPrimitive(node.role))
-        put("text", JsonPrimitive(node.text))
-        put("desc", JsonPrimitive(node.desc))
+        put("text", JsonPrimitive(clip(node.text)))
+        put("desc", JsonPrimitive(clip(node.desc)))
+        if (node.viewId.isNotBlank()) put("viewId", JsonPrimitive(clip(node.viewId)))
         put("b", buildJsonArray { for (v in node.bounds) add(JsonPrimitive(v)) })
         put("clickable", JsonPrimitive(node.clickable))
         put("longClickable", JsonPrimitive(node.longClickable))

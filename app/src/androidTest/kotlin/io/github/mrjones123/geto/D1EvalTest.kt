@@ -77,6 +77,7 @@ class D1EvalTest {
         editable = json.flag("editable"),
         enabled = json.flag("enabled"),
         focused = json.flag("focused"),
+        viewId = json["viewId"]?.jsonPrimitive?.content ?: "",
     )
 
     private fun row(line: String): FixtureRow {
@@ -231,7 +232,7 @@ class D1EvalTest {
         val libDir = context.applicationInfo.nativeLibraryDir
         val lines = instrumentation.context.assets.open("android_control_eval.jsonl").bufferedReader().use { it.readLines() }
         val rows = lines.filter { it.isNotBlank() }.map { row(it) }.drop(offset).take(limit)
-        Log.i("GetoD1", "D1EVAL_START model=${model.substringAfterLast('/')} rows=${rows.size} goal=${if (useGoal) 1 else 0}")
+        Log.i("GetoD1", "D1EVAL_START model=${model.substringAfterLast('/')} rows=${rows.size} goal=${if (useGoal) 1 else 0} ")
         for (device in devices) {
             val llm = NativeLlama(libDir, contextTokens, threads)
             llm.device = if (device == "CPU") null else device

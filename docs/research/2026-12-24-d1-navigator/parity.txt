@@ -1,0 +1,22 @@
+d1-2B parity: llama-server on the Mac against the JNI decision path on the device
+
+Request: a 4-node Settings screen state, one choice question with 13 options named next,
+one noul question named ok. Model: d1-2B-Q4_K_M.gguf.
+
+Mac, llama-server 0.8.0 (build 11960): /v1/systemone
+  next: choice=tap:1 confidence=0.7953109756528352
+        probabilities: tap:0 0.00580, tap:1 0.79531, tap:2 0.00882, tap:3 0.01262,
+        hold:3 0.00634, scroll:down 0.00392, scroll:up 0.00414, scroll:left 0.01604,
+        scroll:right 0.00663, back 0.00183, home 0.00167, wait 0.00371, done 0.13318
+  ok:   noul=0.9718124133464034
+
+Device, SM8850, NativeLlama.decide n_ctx 8192 (D1ParityTest, CPU):
+  PARITY choice=tap:1 pTap1=0.7968900203704834 pDone=0.1295499950647354 noul=0.9733099937438965
+         tokens=585 prefillMs=6535.0751953125
+  differences: p(tap:1) 0.00158, p(done) 0.00363, noul 0.00150  (tolerance 0.02)
+  PARITY_OVERSIZED message=decision prompt is 90067 tokens, limit is 8192
+
+The second test refused the oversized state with IllegalArgumentException and the process
+stayed up. An earlier run of the same test with a 360 KB state (30000 repeats) reported
+"Process crashed"; its logcat had rotated, so the cause was never traced. The 36 KB state
+(3000 repeats) returns the token-count error. Very large states are untested.

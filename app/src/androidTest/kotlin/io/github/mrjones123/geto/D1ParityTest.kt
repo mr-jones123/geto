@@ -13,8 +13,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * d1-2B answers the same request as llama-server /v1/systemone (golden values recorded from
- * llama-server v1.2.0 /v1/systemone on the Mac with the same Q4_K_M file), and refuses an oversized prompt.
+ * d1-2B answers the same request as llama-server /v1/systemone (golden values recorded on
+ * llama-server 0.8.0 b11960 on the Mac with the same Q4_K_M file; the device matches within
+ * 0.004, see docs/research/2026-12-24-d1-navigator/parity.txt), and refuses an oversized
+ * prompt.
  *
  * adb shell am instrument -w -e model /path/d1-2B-Q4_K_M.gguf \
  *   -e class io.github.mrjones123.geto.D1ParityTest \
@@ -42,9 +44,9 @@ class D1ParityTest {
                 "pDone=${answers.probabilities["done"]} noul=${ok.noul} tokens=${answers.promptTokens} " +
                 "prefillMs=${answers.prefillMs}")
             assertEquals("tap:1", answers.choice)
-            assertEquals(0.8217, answers.probabilities.getValue("tap:1"), 0.02)
-            assertEquals(0.1037, answers.probabilities.getValue("done"), 0.02)
-            assertEquals(0.9788, ok.noul ?: 0.0, 0.02)
+            assertEquals(0.7953, answers.probabilities.getValue("tap:1"), 0.02)
+            assertEquals(0.1332, answers.probabilities.getValue("done"), 0.02)
+            assertEquals(0.9718, ok.noul ?: 0.0, 0.02)
         } finally {
             llm.unload()
         }

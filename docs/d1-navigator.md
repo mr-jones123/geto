@@ -13,14 +13,16 @@ One screen (`Screen`) is what the selector needs:
 ```json
 {"app": "com.android.settings", "w": 1080, "h": 2400,
  "nodes": [{"id": 7, "role": "Button", "text": "Search", "desc": "",
-            "b": [56, 210, 1000, 280],
+            "viewId": "search", "b": [56, 210, 1000, 280],
             "clickable": true, "longClickable": false, "scrollable": false,
             "editable": false, "enabled": true, "focused": false}]}
 ```
 
-`role` is the class name's last segment. `b` is `[left, top, right, bottom]` in screen
-pixels. The fixture and the live dumper produce the same `nodes` list; `TreeSerializer`
-does the rest.
+`role` is the class name's last segment. `viewId` is the last segment of the Android
+`view_id_resource_name` (empty when absent). `desc` is `content_description`, falling back
+to `hint_text` then `tooltip_text`. `b` is `[left, top, right, bottom]` in screen pixels.
+The fixture and the live dumper produce the same `nodes` list; `TreeSerializer` does the
+rest.
 
 ## Serializer
 
@@ -34,16 +36,19 @@ candidate table, deterministically:
    desc.isNotBlank()`.
 4. If more than 80 candidates remain, keep interactive nodes first in document order, then
    text nodes in document order, then restore document order. Renumber ids `0..n-1`.
-5. Option key `tap:<id>`, description `tap <role> "<label>" at l,t,r,b` with `<label>` the
-   longer of text and desc (trimmed), or `tap <role> at l,t,r,b` when both are blank. For a
-   candidate with `longClickable`, also `hold:<id>` with the same description prefixed
-   `long press` instead of `tap`.
+5. Labels are collapsed to single spaces and clipped to 80 characters (`...` at the end).
+   Option key `tap:<id>`, description `tap <role> "<label>" id:<viewId> at l,t,r,b` with
+   `<label>` the longer of text and desc, the ` id:<viewId>` part only when a view id exists,
+   and no quoted label when both are blank (`tap <role> id:<viewId> at l,t,r,b`, or
+   `tap <role> at l,t,r,b` without a view id). For a candidate with `longClickable`, also
+   `hold:<id>` with the same description prefixed `long press` instead of `tap`.
 6. Then, in this order: `scroll:down`, `scroll:up`, `scroll:left`, `scroll:right`, `back`,
    `home`, `wait`, `done`, with fixed descriptions.
 
-The state JSON is `{"app", "w", "h", "nodes": [{"id", "role", "text", "desc", "b",
-"clickable", "longClickable", "scrollable", "editable", "focused"}]}` with renumbered ids
-and only the kept nodes; `enabled` is dropped because disabled nodes are never candidates.
+The state JSON is `{"app", "w", "h", "nodes": [{"id", "role", "text", "desc", ["viewId"],
+"b", "clickable", "longClickable", "scrollable", "editable", "focused"}]}` with renumbered
+ids, clipped text/desc, `viewId` only when non-blank and only the kept nodes; `enabled` is
+dropped because disabled nodes are never candidates.
 
 ## Question
 
@@ -104,6 +109,28 @@ represented and their rows were reallocated. All 60 tap points fall inside a kep
 - log lines: `D1EVAL ...` per row, `D1EVAL_SUMMARY device=... n=... typeAcc=... hit=...
   coverage=... promptTokens=... prefillMs=... prefillTps=... msPer=... loadMs=...` on
   tag `GetoD1`.
+
+## Results
+
+`D1EvalTest` on the QDC device, d1-2B Q4_K_M, 100 fixture rows, `n_ctx 16384`, HTP0, one
+`choice` question per step:
+
+| Fixture / serializer | typeAcc | typeAccExpr | hit | scroll | coverage | promptTokens | prefillMs | msPer |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline (no viewId, full labels) | 0.660 | 0.733 | 0.500 | 0.333 | 0.900 | 6227.8 | 1404.1 | 1419.9 |
+| + viewId, 80-char clip, viewId in options | 0.690 | 0.767 | 0.533 | 0.389 | 0.900 | 6462.4 | 1506.0 | 1524.4 |
+
+Tested and rejected on the same rows and device:
+
+- two-stage `kind` then `target` question: typeAcc 0.620, typeAccExpr 0.689, hit 0.450,
+  scroll 0.500, promptTokens 8158.0; the kind question alone matched the ground-truth type on
+  about half the sampled rows and click rows pay two prefills.
+- `tap` options restricted to interactive nodes: typeAcc 0.650, typeAccExpr 0.722, hit
+  0.550, scroll 0.278, promptTokens 5779.1.
+
+The text-only fixes move accuracy only a little: after `viewId`, 14 of the 25 tap rows whose
+ground-truth node has no text still have no text, hint, tooltip or view id, so those need the
+screenshot or a different localization approach.
 
 ## QDC run
 

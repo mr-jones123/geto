@@ -16,6 +16,7 @@ listed under **Artifacts**.
 | 2026-12-23 | sa1145737 | v1.2.0 | cooled A/B: CPU and HTP0 plain against draft (draft pinned to CPU) |
 | 2026-12-23 | sa1146150 | v1.2.0 | 12-task eval base (with token-id parse fix) and draft run (reservation ran out) |
 | 2026-12-24 | sa1147811 | v1.2.0 | CPU, HTP0, GPUOpenCL, Hybrid, plain and with the draft on the target device |
+| 2026-12-24 | sa1148160 | v1.2.0 | d1-2B decision navigator: AndroidControl tree choice eval on CPU and HTP0 |
 
 Every phone is a QDC Snapdragon unit: SM8975 (Snapdragon 8 Elite Gen 6 Pro), Android 17
 (API 37), 8 cores, Hexagon arch v85 (HTP0), Adreno 850 (GPUOpenCL). The registered devices
@@ -37,6 +38,8 @@ Models:
 | LFM3-1.7B-Instruct Q4_K_M | 1,099,627,808 | recurrent/hybrid memory |
 | Qwen3.5-2B Q4_K_M | 1,280,835,840 | recurrent/hybrid memory |
 | Nanbeige4.3-3B DFlash2 draft Q4_K_M | 513,918,176 | 5 layers, 872M params, block size 8 |
+| d1-2B Q4_K_M (LiquidAI/d1-2B-GGUF) | 1,099,636,928 | LFM3-D1 decision model, 1.92B, text/tree state only (no mmproj) |
+| SmolLM2-135M-Instruct Q4_K_M | 105,454,432 | non-decision control model for the refusal check |
 
 ## Instruments and protocols
 
@@ -292,6 +295,60 @@ What this says, on this unit:
   9.28.
 - Hybrid with the draft ran but showed the same ~10% acceptance as the HTP0-draft cell.
 
+### 6. d1-2B decision navigator on AndroidControl trees (sa1148160, 2026-12-24, v1.2.0)
+
+Unit: SM8850 ("Canoe"), Android 16, 8 cores, 23.7 GB RAM, Hexagon v81
+(`libggml-htp-v81`). Model: LiquidAI d1-2B-GGUF Q4_K_M, 1,099,636,928 bytes, no mmproj;
+the navigator reads the accessibility tree, not the screen. Build: llama.cpp v1.2.0 with the
+LFM3-D1 decision path ported into `geto_jni.cpp` (`docs/d1-navigator.md`).
+
+Protocol: `D1EvalTest` over `app/src/androidTest/assets/android_control_eval.jsonl`, 100 rows
+from the AndroidControl test split (60 click, 18 scroll, 8 input_text, 8 navigate_back, 4
+wait, 2 open_app), one `choice` question per row built by `TreeSerializer` (state up to 80
+candidate nodes plus 8 global actions). `n_ctx 16384`, `n_ubatch = n_ctx` (a question is one
+batch), threads 6, Q4_K_M, `goal=0` (step instruction).
+
+| Fixture / serializer | Device | n | typeAcc | typeAccExpr | target hit | scroll dir | prompt tok | prefill ms | prefill tok/s | ms/decision | load ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| baseline (no viewId, full labels) | HTP0 | 100 | 0.660 | 0.733 | 0.500 (30/60) | 0.333 (6/18) | 6228 | 1404 | 4435 | 1420 | 835 |
+| + viewId, 80-char clip, viewId in options | HTP0 | 100 | 0.690 | 0.767 | 0.533 (32/60) | 0.389 (7/18) | 6462 | 1453 | 4448 | 1470 | 1570 |
+| two-stage kind then target (rejected) | HTP0 | 100 | 0.620 | 0.689 | 0.450 (27/60) | 0.500 (9/18) | 8158 | 1952 | 4180 | 1973 | 1201 |
+| tap options interactive-only (rejected) | HTP0 | 100 | 0.650 | 0.722 | 0.550 (33/60) | 0.278 (5/18) | 5779 | 1370 | 4218 | 1390 | 1407 |
+| CPU arm (not completed) | CPU | 100 planned | stopped after ~6 rows; ~6-8 s per 1k-token row at 8 threads (~50 min total) | | | | | | | | |
+
+The baseline HTP0 log is `docs/research/2026-12-24-d1-navigator/htp0-100.log`;
+the enriched run summary is in `docs/research/2026-12-24-d1-navigator/enriched-htp0-summary.txt`.
+The CPU arm was stopped on request after ~6/100 rows because full CPU prefill was
+~50 minutes; no CPU summary is reported.
+
+Reading:
+
+- `click` is 60 of 100 rows. The model picks a tap 53/60 times; the chosen node's bounds
+  contain the ground-truth point 30/60 (50%).
+- `input_text` 0/8, `navigate_back` 1/8, `wait` 0/4 and `open_app` 0/2 are the gap. One
+  choice over node taps plus global actions almost never picks a global action, and
+  `input_text` and `open_app` have no option at all (coverage 0.90).
+- Scroll direction is 6/18. GT direction `right` (5 rows) drew `scroll:left` 3 times and
+  GT `up` (4 rows) drew `scroll:down` 3 times. The option wording does not say whether
+  "down" is the finger or the content, and the dataset means the finger; fix the wording
+  before reading this as a model error.
+- Confidence is low and separates right from wrong weakly: mean 0.39 for a correct type,
+  0.34 for a wrong one, across 100+ options.
+- HTP0 prefill is 4,435 tok/s over 6,228-token prompts, 1.42 s per decision, load 0.84 s.
+- The cheap text fixes (viewId from `view_id_resource_name`, tooltip fallback, 80-char label
+  clip, viewId in option text) moved type accuracy 0.660 -> 0.690, target hit 0.500 ->
+  0.533, scroll 0.333 -> 0.389 on the same 100 rows. After the fix, 14 of the 25 tap rows
+  whose target node has no text still have no text, hint, tooltip or view id.
+- Two-stage (kind then target) was worse overall (0.620 type, 0.450 hit) though scroll
+  direction rose to 0.500; the kind question alone matched the ground-truth type on about
+  half of the sampled rows and click rows pay two prefills.
+- Restricting tap options to interactive nodes cut prompt tokens to 5,779 and raised hit
+  slightly to 0.550, but lowered type accuracy to 0.650 and scroll to 0.278; rejected.
+- Parity: the JNI matches the recorded llama-server 0.8.0 b11960 golden request within
+  0.004 probability (tolerance 0.02); a separate local llama.cpp v1.2.0 Mac build differed
+  from the device CPU by up to 0.029 on fixture rows, so parity depends on the reference
+  build/backend. Device CPU on the 5-row smoke was ~179-219 tok/s. The CPU arm was stopped.
+
 ### How the device comparison moved
 
 | Setup | sa1144067 (v0.8.0) | sa1145737 (v1.2.0) | sa1147811 (v1.2.0) |
@@ -413,6 +470,11 @@ logs hold no per-round TTFT or token counts.
   `ADSP_LIBRARY_PATH`, device pin) and the 4.6x to 5.3x TTFT improvement on v0.8.0.
 - HTP0 plain on sa1147811: 20.40 tok/s, 6.33 s for 128 tokens.
 - The per-run and per-eval logging that made every number above reproducible.
+- d1-2B as one choice over the accessibility tree: 0.733 type accuracy on the 90
+  expressible rows (0.660 on all 100), 0.500 target hit on 60 clicks, 1.40 s per decision
+  on HTP0 over a 6.2k-token prompt (4,435 tok/s prefill); the viewId/clip pass raised it to
+  0.767 / 0.690 / 0.533 / 0.389. The JNI answer matches the recorded llama-server 0.8.0
+  golden request within 0.004 probability; a local v1.2.0 Mac build differs by up to 0.029.
 
 ## What failed
 
@@ -438,6 +500,12 @@ logs hold no per-round TTFT or token counts.
 - The remaining 7 tasks of the Nanbeige + DFlash2 CPU eval (`-e only=write_02,write_03,
   search_01,delete_01,shell_01,preview_01,none_01 -e draft <draft.gguf>`).
 - Process RAM with the draft loaded (only the 490 MB file size is known).
+- d1-2B navigator: fix the scroll direction wording (finger or content), add an `input_text`
+  path for the 8 rows that need it, and choose between screenshot/vision input and a
+  learned node reranker for the 14/25 unlabeled icon targets. Re-run `D1EvalTest` with
+  `-e devices HTP0 -e limit 100`.
+- d1-2B accuracy and latency on CPU again (the CPU arm was stopped after ~6/100 rows).st HTP0: the model is deterministic per device in principle,
+  but a 15-row CPU run is too small to show it; compare the same 15 rows on HTP0.
 - Long-prompt prefill on HTP0 and GPUOpenCL (the CPU numbers are 26.5 s cold, 0.6 to 1.0 s
   warm for the ~1500-token tool prompt).
 - GPUOpenCL at long context and thermal behaviour; Nanbeige thermal on any device.

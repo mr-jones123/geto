@@ -108,6 +108,7 @@ QDC access is an SSH tunnel to the unit's adb port (`ssh -i <key> -L 127.0.0.1:5
 | `docs/reference.md` | every option, argument, limit, file and command |
 | `docs/tool-call-schema.md` | how tool calls are rendered and parsed through llama.cpp's chat layer, and the v1.2.0 token-id requirement |
 | `docs/tool-call-eval.md` | the 12-task eval: fixture, tasks, pass rules, protocol |
+| `docs/d1-navigator.md` | the d1-2B decision path, the tree serializer, the choice question and the AndroidControl eval |
 | `docs/research/README.md` | the research: methods, numbers, failures and causes across every device session |
 
 ## Where it stands

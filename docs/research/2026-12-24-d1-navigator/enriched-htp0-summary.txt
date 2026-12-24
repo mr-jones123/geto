@@ -1,0 +1,3 @@
+fixture: viewId + tooltip fallback + 80-char label clip + viewId in option text
+command: D1EvalTest -e devices HTP0 -e limit 100 -e ctx 16384 -e threads 4 -e dump 0
+12-24 01:11:40.775 I/GetoD1 (16686): D1EVAL_SUMMARY device=HTP0 n=100 errors=0 typeAcc=0.690 typeAccExpr=0.767 hit=0.533 taps=60 scroll=0.389 scrolls=18 coverage=0.900 promptTokens=6462.4 prefillMs=1453.0 prefillTps=4447.74 msPer=1469.8 loadMs=1570 goal=0
