@@ -333,13 +333,21 @@ def cmd_run(args: argparse.Namespace) -> int:
         "getprop ro.soc.model; getprop ro.build.version.release; grep MemTotal /proc/meminfo",
     )
     adb(adb_bin, args.port, "logcat", "-c")
+    log_path = out_dir / (args.label + ".logcat")
+    log_file = log_path.open("w")
+    logcat_proc = subprocess.Popen(
+        [adb_bin, "logcat", "-v", "time", "-s", "GetoPerf", "GetoD1", "GetoEval", "geto"],
+        stdout=log_file, stderr=subprocess.STDOUT, env=adb_env(args.port),
+    )
     base = sample(adb_bin, args.port)
     base["t"] = 0.0
     am = _instrument_cmd(cls, args.model, args.arg)
     started = dt.datetime.now().isoformat(timespec="seconds")
     code, out, samples, duration = _sampled_run(adb_bin, args.port, am, args.interval)
-    logcat = adb(adb_bin, args.port, "logcat", "-d", "-s", "GetoPerf", "GetoD1", "GetoEval", "geto")
-    parsed = parse_logcat(logcat + "\n" + out)
+    logcat_proc.terminate()
+    logcat_proc.wait(timeout=10)
+    log_file.close()
+    parsed = parse_logcat(log_path.read_text() + "\n" + out)
     summary = summarise([base, *samples])
     record = {
         "label": args.label,

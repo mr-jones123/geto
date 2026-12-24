@@ -6,6 +6,7 @@ private val H1 = Regex("<h1\\b[^>]*>([\\s\\S]*?)</h1>", RegexOption.IGNORE_CASE)
 private val TAGS = Regex("<[^>]*>")
 private val CLASS_ATTR = Regex("class\\s*=\\s*[\"']([^\"']*)[\"']", RegexOption.IGNORE_CASE)
 private val BODY_RULE = Regex("\\bbody\\b[^{}]*\\{([^}]*)\\}", RegexOption.IGNORE_CASE)
+private val CSS_COMMENT = Regex("/\\*[\\s\\S]*?\\*/")
 private val CONSOLE_LOG = Regex("console\\s*\\.\\s*log\\s*\\(\\s*([\"'`])([\\s\\S]*?)\\1", RegexOption.IGNORE_CASE)
 private val HEX = Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})")
 private val RGB = Regex("rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)", RegexOption.IGNORE_CASE)
@@ -32,7 +33,7 @@ fun htmlHasClass(html: String, name: String): Boolean =
 
 /** True when the `body` rule of [css] sets a dark background and a light text colour. */
 fun cssBodyDarkWithLightText(css: String): Boolean {
-    val body = BODY_RULE.find(css)?.groupValues?.get(1) ?: return false
+    val body = BODY_RULE.find(css.replace(CSS_COMMENT, " "))?.groupValues?.get(1) ?: return false
     var dark: Boolean? = null
     var light: Boolean? = null
     for (decl in body.split(';')) {

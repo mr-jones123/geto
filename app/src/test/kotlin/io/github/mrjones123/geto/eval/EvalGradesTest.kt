@@ -29,6 +29,7 @@ class EvalGradesTest {
         assertThat(cssBodyDarkWithLightText("body { background: #fff; color: #111; }")).isFalse()
         assertThat(cssBodyDarkWithLightText("body { background: lightgray; color: #333; }")).isFalse()
         assertThat(cssBodyDarkWithLightText("body { color: white; }")).isFalse()
+        assertThat(cssBodyDarkWithLightText("body {\n  background-color: #0a0a0a; /* dark */\n  color: #ffffff; /* white */\n}")).isTrue()
         assertThat(cssBodyDarkWithLightText("body { background: black; } header { color: white; }")).isFalse()
         assertThat(cssBodyDarkWithLightText("html { background: black; color: white; }")).isFalse()
     }
