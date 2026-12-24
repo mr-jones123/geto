@@ -346,7 +346,7 @@ private fun Composer(busy: Boolean, onSend: (String) -> Unit, onStop: () -> Unit
             onValueChange = { text = it },
             modifier = Modifier.weight(1f),
             enabled = !busy,
-            placeholder = { Text("Ask for a website") },
+            placeholder = { Text("Ask Geto to do something") },
             shape = RoundedCornerShape(24.dp),
             colors = TextFieldDefaults.colors(
                 focusedIndicatorColor = Color.Transparent,

@@ -153,8 +153,9 @@ the turn with `reply.content.trim()`. Tool results are appended as `role: tool` 
 with the call id and tool name. Unknown tool names and declined calls return an explanatory
 `ToolResult(ok = false)`.
 
-`Prompt.system()` (`agent/Prompt.kt`) is a fixed text: identity ("Geto, a coding assistant
-running on an Android phone"), rules: project-relative paths, keep everything in the folder,
+`Prompt.system()` (`agent/Prompt.kt`) is a fixed text: identity ("Geto, an agent running on an
+Android phone" that works in the project folder with file tools and Termux commands, with
+website building as one task it can do), rules: project-relative paths, keep everything in the folder,
 static sites need no npm, `run_command` for npm/npx/node/python/vite/astro is non-interactive,
 preview after a build, retry after errors, answer in plain text when done. No tool catalogue
 and no tool syntax in the prompt; the chat template renders tools.

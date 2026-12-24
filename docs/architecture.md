@@ -1,10 +1,12 @@
 # Geto architecture
 
-Geto is a one-module Android app (Kotlin + Compose, package `io.github.mrjones123.geto`) that
-runs a local GGUF model through llama.cpp and lets it build a website in one folder on the
-phone. The model reads and writes files in that folder, runs commands in Termux with the
-user's approval for each one, and shows the page in a preview WebView. Everything lives in
-`app/`. Every option and limit is in `docs/reference.md`.
+Geto is a one-module Android agent harness (Kotlin + Compose, package
+`io.github.mrjones123.geto`) that runs a local GGUF model through llama.cpp and gives it
+tools in one project folder on the phone: file listing, reading, writing, deleting and
+searching, Termux commands with the user's approval for each one, and a preview WebView for
+pages it writes. Building a website is one of the tasks it can do; the same loop edits files
+and runs shell commands. Everything lives in `app/`. Every option and limit is in
+`docs/reference.md`.
 
 ## Pieces
 

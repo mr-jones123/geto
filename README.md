@@ -1,6 +1,6 @@
 # Geto
 
-**An Android app that runs a local GGUF model and lets it build a website in one folder on the phone, with every shell command approved by the user.**
+**An AI agent harness for Android: a local GGUF model runs in-process and works in one project folder on the phone with seven tools (files, a Termux shell with per-command approval, a preview WebView). Building a website is one of the tasks it can do.**
 
 One module, Kotlin + Compose, package `io.github.mrjones123.geto`. The model runs in-process through llama.cpp; the agent loop gives it seven tools (file listing, reading, writing, deleting, searching, Termux commands, a loopback preview WebView). Tool calling goes through each model's own chat template and native tool parser, so LFM3, Qwen3.5 and Nanbeige4.3 all work without per-model prompt hacks.
 
@@ -31,7 +31,7 @@ Native libraries are prebuilt and committed in `app/src/main/jniLibs/arm64-v8a` 
 
 That script rebuilds llama.cpp from the submodule and recompiles `geto_jni.cpp`; for a JNI-only change, compile just `libgeto.so` against the existing `pkg` in the work dir (see `docs/reference.md`, "Build").
 
-On the phone: pick a GGUF, pick a folder under Documents or Download, ask for a page. If a DFlash2 draft GGUF sits next to the model with the same base name (`Nanbeige4.3-3B-Q4_K_M.gguf` + `Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf`), it is attached automatically and the device chip reads `<device> + DFlash2`. The device chip cycles `CPU -> Hybrid -> GPUOpenCL -> HTP0`. `Hybrid` pins no device, so llama.cpp schedules across every offload backend at once (`GPUOpenCL` and `HTP0` here); plain `Hybrid` crashes in `ggml-opencl`, so pin a device. See `docs/research/README.md`.
+On the phone: pick a GGUF, pick a folder under Documents or Download, and ask it for a task (build a page, fix a file, run a command). If a DFlash2 draft GGUF sits next to the model with the same base name (`Nanbeige4.3-3B-Q4_K_M.gguf` + `Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf`), it is attached automatically and the device chip reads `<device> + DFlash2`. The device chip cycles `CPU -> Hybrid -> GPUOpenCL -> HTP0`. `Hybrid` pins no device, so llama.cpp schedules across every offload backend at once (`GPUOpenCL` and `HTP0` here); plain `Hybrid` crashes in `ggml-opencl`, so pin a device. See `docs/research/README.md`.
 
 ## Measured numbers
 
