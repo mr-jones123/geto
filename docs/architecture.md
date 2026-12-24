@@ -12,9 +12,10 @@ and runs shell commands. Everything lives in `app/`. Every option and limit is i
 
 | Path | Role |
 | --- | --- |
-| `ui/ChatScreen.kt` | the one screen: header chips, message list, approval card, preview dialog |
+| `ui/ChatScreen.kt` | Orbit home, settings sheets, composer, messages, approval and preview dialogs |
+| `ui/OrbitArt.kt` | animated Bayer-dithered planet and monochrome icons |
 | `ui/ChatViewModel.kt` | owns `NativeLlama`, `TermuxShell`, the `Project`, the `Preview`, the agent loop call and the UI state |
-| `ui/HubDialog.kt` | Hugging Face browser/download dialog behind the "Hugging Face" chip |
+| `ui/HubDialog.kt` | Hugging Face browser/download dialog in the model menu |
 | `agent/Agent.kt` | the turn loop: render, generate, parse, approve, run tools, repeat |
 | `agent/Llm.kt`, `agent/Messages.kt`, `agent/Tool.kt`, `agent/Prompt.kt` | interfaces and data types: `Llm.generate`, `Message`, `ToolSpec`/`Tool`/`ArgSpec`, the system prompt |
 | `agent/Tools.kt` | the seven tools: list, read, write, delete, search, run_command, preview |

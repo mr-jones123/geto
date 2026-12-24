@@ -79,8 +79,8 @@ first emitted token; `decodeTps = (tokens - 1) / (last_token_time - first_token_
 
 Device list in the app: `deviceOptions(registered)` (`llm/Devices.kt`) returns `["CPU"]`
 plus `"Hybrid"` when any non-CPU device is registered, plus the registered names in order,
-duplicates dropped. The chip cycles through it and persists `KEY_DEVICE` in the `"geto"`
-SharedPreferences.
+duplicates dropped. The backend menu adds Auto and persists the selection as `KEY_DEVICE`
+in the `"geto"` SharedPreferences.
 
 Draft pairing: `findDraft(modelPath)` (`llm/Draft.kt`) returns the first `.gguf` in the same
 folder whose name contains `dflash2` (case-insensitive) and starts with the model's base
@@ -189,9 +189,11 @@ the parsed arguments into a `Map<String, String>`.
 `notice`, `hubOpen`, `hubRepo`, `hubBusy`, `hubFiles`, `hubError`, `hubProgress`, `device`,
 `devices`, `draftName`, `perf`, `pendingApproval`.
 
-Chips in `Header` (`ui/ChatScreen.kt`): model name (pick file), folder name (pick SAF tree),
-`Hugging Face` (dialog), device chip (`Device: X` or `X + DFlash2`, cycles devices and
-reloads). Under the header: the last `GenStats.line()` and a dismissible notice.
+Orbit (`ui/ChatScreen.kt`): tap the model name for a GGUF picker, draft status or
+Hugging Face. The settings icon opens session details, including the last `GenStats.line()`.
+The footer opens the folder picker and backend menu. The three home shortcuts submit real
+prompts. If setup is incomplete, Geto keeps the prompt in the composer while you pick a
+model or folder. Review each proposed Termux command before allowing it once.
 
 Model pick (`pickModel`) copies any `.gguf` URI into `filesDir/models/<name>` and loads it.
 `savedModel` is restored on start. `send(text)` refuses with a notice when no folder, no

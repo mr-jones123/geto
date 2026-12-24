@@ -4,247 +4,235 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.mrjones123.geto.agent.ToolCall
 
-private val GetoColors = lightColorScheme(
-    primary = Color(0xFF2F5D50),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFD7E8E0),
-    onPrimaryContainer = Color(0xFF0E2A22),
-    secondary = Color(0xFF5C5A55),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFEDEAE3),
-    onSecondaryContainer = Color(0xFF1C1B19),
-    background = Color(0xFFFAF8F4),
-    onBackground = Color(0xFF1C1B19),
-    surface = Color(0xFFFAF8F4),
-    onSurface = Color(0xFF1C1B19),
-    surfaceVariant = Color(0xFFEDEAE3),
-    onSurfaceVariant = Color(0xFF5C5A55),
-    outline = Color(0xFFB8B4AC),
-    error = Color(0xFFB3261E),
-    onError = Color.White,
+private val Ink = Color(0xff090909)
+private val Panel = Color(0xff191919)
+private val Line = Color(0xff383838)
+private val Muted = Color(0xffababab)
+private val OrbitColors = darkColorScheme(
+    primary = Color.White, onPrimary = Ink, primaryContainer = Line, onPrimaryContainer = Color.White,
+    background = Ink, onBackground = Color.White, surface = Ink, onSurface = Color.White,
+    surfaceVariant = Panel, onSurfaceVariant = Muted, surfaceTint = Ink, outline = Muted,
+    error = Color.White, errorContainer = Panel, onErrorContainer = Color.White,
+    secondaryContainer = Panel, onSecondaryContainer = Color.White,
 )
+private fun mono(size: Int) = TextStyle(fontFamily = FontFamily.Monospace, fontSize = size.sp, lineHeight = (size * 1.45).sp)
+private val OrbitType = Typography(
+    bodySmall = mono(12), bodyMedium = mono(14), bodyLarge = mono(15),
+    labelSmall = mono(11), labelMedium = mono(12), labelLarge = mono(14),
+    titleSmall = mono(14), titleMedium = mono(16), titleLarge = mono(18),
+)
+private enum class Sheet { Model, Session, Backend }
+private fun deviceLabel(raw: String) = when (raw) {
+    "HTP0" -> "Hexagon"
+    "GPUOpenCL" -> "Adreno"
+    else -> raw
+}
 
-/** The one screen: what was said, what the model is doing, and the composer. */
+private val ChatUiState.route: String
+    get() = when {
+        paused -> "Paused"
+        mode == "Auto" -> "Auto · ${deviceLabel(device)}"
+        else -> deviceLabel(device)
+    }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsSheet(active: Sheet, state: ChatUiState, viewModel: ChatViewModel,
+                          show: (Sheet?) -> Unit, folder: () -> Unit, model: () -> Unit) {
+    val locked = state.locked
+    val route = state.route
+    ModalBottomSheet(onDismissRequest = { show(null) }, containerColor = Panel,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 12.dp)) {
+            Text(when (active) {
+                Sheet.Model -> "Local model"
+                Sheet.Backend -> "Backend"
+                Sheet.Session -> "Session"
+            }, style = mono(21))
+            Spacer(Modifier.height(12.dp))
+            if (locked) Text("Wait for the current task to finish before changing settings.", style = mono(12), color = Muted)
+            when (active) {
+                Sheet.Model -> {
+                    state.modelName?.let { Text(it, style = mono(13), color = Muted) }
+                    state.draftName?.let { Text("Draft: $it", style = mono(12), color = Muted) }
+                    Option("Choose GGUF file", Mark.File, !locked) {
+                        show(null)
+                        model()
+                    }
+                    Option("Hugging Face", Mark.Search, !locked) { show(null); viewModel.openHub() }
+                }
+                Sheet.Backend -> {
+                    Text("Auto responds to heat and memory pressure between tasks.", style = mono(13), color = Muted)
+                    for (name in listOf("Auto") + state.devices) {
+                        val label = if (name == "Hybrid") "Hybrid (unstable)" else deviceLabel(name)
+                        Option(if (name == state.mode) "$label  ✓" else label, Mark.Chip, !locked) {
+                            show(null)
+                            viewModel.selectDevice(name)
+                        }
+                    }
+                }
+                Sheet.Session -> {
+                    Option("Model", Mark.File) { show(Sheet.Model) }
+                    Option(state.folderName ?: "Select folder", Mark.Folder, !locked) { show(null); folder() }
+                    Option(route, Mark.Chip) { show(Sheet.Backend) }
+                    state.perf?.let { Text("Last generation\n$it", Modifier.padding(vertical = 16.dp), style = mono(12), color = Muted) }
+                }
+            }
+        }
+    }
+}
+
+private val ChatUiState.locked: Boolean
+    get() = busy || loadingModel || hubProgress != null
+
 @Composable
 fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
     val state by viewModel.state.collectAsState()
+    var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
+    var text by rememberSaveable { mutableStateOf("") }
+    val focus = LocalFocusManager.current
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let(viewModel::pickFolder)
     }
     val pickModel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::pickModel)
     }
-    MaterialTheme(colorScheme = GetoColors) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .imePadding(),
-            ) {
-                Header(
-                    modelName = state.modelName,
-                    loadingModel = state.loadingModel,
-                    folderName = state.folderName,
-                    onPickModel = { pickModel.launch(arrayOf("*/*")) },
-                    onPickFolder = { pickFolder.launch(null) },
-                    onOpenHub = viewModel::openHub,
-                    device = state.device,
-                    draftName = state.draftName,
-                    onCycleDevice = viewModel::cycleDevice,
-                )
-                state.perf?.let { perf ->
-                    Text(
-                        text = perf,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                state.notice?.let { notice ->
-                    NoticeCard(notice, onDismiss = viewModel::dismissNotice)
-                }
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    if (state.messages.isEmpty() && state.streaming.isBlank()) {
-                        EmptyState(hasModel = state.modelName != null, hasFolder = state.folderName != null)
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(vertical = 8.dp),
-                        ) {
-                            items(state.messages) { message -> MessageRow(message) }
-                            if (state.streaming.isNotBlank()) {
-                                item { MessageRow(ChatMessage(ChatRole.ASSISTANT, state.streaming)) }
-                            }
-                        }
-                    }
-                }
-                state.pendingApproval?.let { call ->
-                    ApprovalCard(call, onAnswer = viewModel::resolveApproval)
-                }
-                Composer(busy = state.busy, onSend = viewModel::send, onStop = viewModel::stop)
+    val locked = state.locked
+    val route = state.route
+    fun submit(prompt: String) {
+        text = prompt
+        focus.clearFocus()
+        when {
+            locked || state.paused -> return
+            state.modelName == null -> sheet = Sheet.Model
+            state.folderName == null -> pickFolder.launch(null)
+            else -> {
+                viewModel.send(prompt)
+                text = ""
             }
         }
     }
-    state.previewUrl?.let { url ->
-        PreviewDialog(url, onClose = viewModel::closePreview)
-    }
-    if (state.hubOpen) {
-        HubDialog(
-            repo = state.hubRepo,
-            files = state.hubFiles,
-            busy = state.hubBusy,
-            error = state.hubError,
-            progress = state.hubProgress,
-            onBrowse = viewModel::browseRepo,
-            onDownload = viewModel::downloadHf,
-            onCancelDownload = viewModel::cancelDownload,
-            onClose = viewModel::closeHub,
+    MaterialTheme(colorScheme = OrbitColors, typography = OrbitType) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { sheet = Sheet.Model }, modifier = Modifier.weight(1f, fill = false)) {
+                        val label = when {
+                            state.loadingModel -> "Loading model…"
+                            else -> state.modelName?.removeSuffix(".gguf") ?: "Pick a model"
+                        }
+                        Text(label, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.width(8.dp))
+                        Glyph(Mark.Down, Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = { sheet = Sheet.Session }) {
+                        Glyph(Mark.Settings, Modifier.size(22.dp).semantics { contentDescription = "Session settings" })
+                    }
+                }
+                state.notice?.let { NoticeCard(it, viewModel::dismissNotice) }
+                state.routeNote?.let { Text(it, Modifier.padding(horizontal = 18.dp), style = mono(12), color = Muted) }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (state.messages.isEmpty() && state.streaming.isEmpty()) Home(::submit)
+                    else Conversation(state)
+                }
+                Composer(text, { text = it }, state.busy, !locked && !state.paused, { submit(text) }, viewModel::stop)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { pickFolder.launch(null) }, enabled = !locked, modifier = Modifier.weight(1f)) {
+                        Glyph(Mark.Folder, Modifier.size(16.dp), Muted)
+                        Spacer(Modifier.width(8.dp))
+                        Text(state.folderName ?: "Pick folder", Modifier.weight(1f), style = mono(12), color = Muted,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    TextButton(onClick = { sheet = Sheet.Backend }) {
+                        Glyph(Mark.Chip, Modifier.size(17.dp), Muted)
+                        Text("  $route", style = mono(12), color = Muted)
+                    }
+                }
+            }
+        }
+        sheet?.let { active ->
+            SettingsSheet(active, state, viewModel, { sheet = it },
+                { pickFolder.launch(null) }, { pickModel.launch(arrayOf("*/*")) })
+        }
+        state.pendingApproval?.let { ApprovalCard(it, viewModel::resolveApproval) }
+        state.previewUrl?.let { PreviewDialog(it, viewModel::closePreview) }
+        if (state.hubOpen) HubDialog(
+            repo = state.hubRepo, files = state.hubFiles, busy = state.hubBusy,
+            error = state.hubError, progress = state.hubProgress, onBrowse = viewModel::browseRepo,
+            onDownload = viewModel::downloadHf, onCancelDownload = viewModel::cancelDownload, onClose = viewModel::closeHub,
         )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Header(
-    modelName: String?,
-    loadingModel: Boolean,
-    folderName: String?,
-    onPickModel: () -> Unit,
-    onPickFolder: () -> Unit,
-    onOpenHub: () -> Unit,
-    device: String,
-    draftName: String?,
-    onCycleDevice: () -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            text = "Geto",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Chip(
-                label = when {
-                    loadingModel -> "Loading model..."
-                    modelName != null -> modelName
-                    else -> "Pick a model"
-                },
-                active = modelName != null,
-                onClick = onPickModel,
-            )
-            Chip(
-                label = folderName?.let { "Folder: $it" } ?: "Pick a folder",
-                active = folderName != null,
-                onClick = onPickFolder,
-            )
-            Chip(label = "Hugging Face", active = false, onClick = onOpenHub)
-            Chip(
-                label = if (draftName != null) "$device + DFlash2" else "Device: $device",
-                active = draftName != null || device != "CPU",
-                onClick = onCycleDevice,
-            )
+private fun Home(submit: (String) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val artworkHeight = (maxHeight - 305.dp).coerceIn(140.dp, 360.dp)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+            OrbitArt(Modifier.fillMaxWidth().height(artworkHeight))
+            Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp)) {
+                Text("geto_", style = mono(52).copy(letterSpacing = (-3).sp))
+                Text("What should we work on?", color = Muted, style = mono(14))
+                Spacer(Modifier.height(18.dp))
+                Option("Summarize this project", Mark.File) { submit("Summarize this project.") }
+                Option("Find open TODOs", Mark.Search) { submit("Find open TODOs in this project.") }
+                Option("Run unit tests", Mark.Terminal) { submit("Run the unit tests and report any failures.") }
+            }
         }
     }
 }
 
 @Composable
-private fun Chip(label: String, active: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = if (active) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+private fun Option(label: String, mark: Mark, enabled: Boolean = true, action: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(enabled = enabled, onClick = action),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Glyph(mark, Modifier.size(20.dp))
+        Text(label, Modifier.weight(1f), style = mono(14), color = if (enabled) Color.White else Muted)
+        Glyph(Mark.Diagonal, Modifier.size(16.dp), Muted)
     }
+    HorizontalDivider(color = Line)
 }
 
 @Composable
-private fun EmptyState(hasModel: Boolean, hasFolder: Boolean) {
-    val hint = when {
-        !hasModel && !hasFolder -> "Pick a model and a folder, then ask for a page."
-        !hasModel -> "Pick a GGUF model file to begin."
-        !hasFolder -> "Pick a folder where the page will live."
-        else -> "Ask for a page. The model writes files in your folder and previews them here."
+private fun Conversation(state: ChatUiState) {
+    val list = rememberLazyListState()
+    val streaming = state.streaming.isNotBlank()
+    LaunchedEffect(state.messages.size, streaming) {
+        list.scrollToItem(if (streaming) state.messages.size else state.messages.lastIndex.coerceAtLeast(0))
     }
-    Box(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = hint,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+    LazyColumn(state = list, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+        items(state.messages) { MessageRow(it) }
+        if (streaming) item { MessageRow(ChatMessage(ChatRole.ASSISTANT, state.streaming)) }
+        else if (state.busy) item { Text("Working…", style = mono(12), color = Muted) }
     }
 }
 
@@ -304,71 +292,36 @@ private fun MessageRow(message: ChatMessage) {
 
 @Composable
 private fun ApprovalCard(call: ToolCall, onAnswer: (Boolean) -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text("Run ${call.name}?", style = MaterialTheme.typography.titleSmall)
-            Text(
-                text = call.args.toString(),
-                modifier = Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()),
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            ) {
-                TextButton(onClick = { onAnswer(false) }) { Text("Decline") }
-                Button(onClick = { onAnswer(true) }) { Text("Run") }
-            }
-        }
-    }
+    AlertDialog(
+        onDismissRequest = { onAnswer(false) }, containerColor = Panel,
+        title = { Text("Termux · Allow once?", style = mono(18)) },
+        text = {
+            Text(call.args["command"] ?: call.args.toString(),
+                Modifier.verticalScroll(rememberScrollState()), style = mono(14))
+        },
+        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text("Deny") } },
+        confirmButton = { Button(onClick = { onAnswer(true) }) { Text("Allow once") } },
+    )
 }
 
 @Composable
-private fun Composer(busy: Boolean, onSend: (String) -> Unit, onStop: () -> Unit) {
-    var text by remember { mutableStateOf("") }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TextField(
-            value = text,
-            onValueChange = { text = it },
-            modifier = Modifier.weight(1f),
-            enabled = !busy,
-            placeholder = { Text("Ask Geto to do something") },
-            shape = RoundedCornerShape(24.dp),
-            colors = TextFieldDefaults.colors(
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            ),
-            maxLines = 4,
-        )
-        if (busy) {
-            FilledTonalButton(onClick = onStop, shape = RoundedCornerShape(24.dp)) { Text("Stop") }
-        } else {
-            Button(
-                onClick = {
-                    onSend(text)
-                    text = ""
-                },
-                enabled = text.isNotBlank(),
-                shape = RoundedCornerShape(24.dp),
-            ) { Text("Send") }
+private fun Composer(text: String, change: (String) -> Unit, busy: Boolean, ready: Boolean,
+                     send: () -> Unit, stop: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(Panel, shape)
+        .border(1.dp, Line, shape).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        BasicTextField(text, change, Modifier.weight(1f), textStyle = mono(16).copy(color = Color.White),
+            maxLines = 4, cursorBrush = SolidColor(Color.White), decorationBox = { field ->
+                Box {
+                    if (text.isEmpty()) Text("Ask Geto…", color = Muted, style = mono(15))
+                    field()
+                }
+            })
+        if (busy) TextButton(onClick = stop) { Text("Stop") }
+        else Surface(onClick = send, enabled = ready && text.isNotBlank(), color = Color.White,
+            modifier = Modifier.size(48.dp).semantics { contentDescription = "Send" }, shape = RoundedCornerShape(11.dp)) {
+            Box(contentAlignment = Alignment.Center) { Glyph(Mark.Send, Modifier.size(22.dp), Ink) }
         }
     }
 }
