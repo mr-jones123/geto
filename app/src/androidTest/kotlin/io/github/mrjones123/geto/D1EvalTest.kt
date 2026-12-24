@@ -49,6 +49,7 @@ class D1EvalTest {
         var n = 0
         var errors = 0
         var typeHits = 0
+        var typeHitsExpr = 0
         var taps = 0
         var hits = 0
         var scrolls = 0
@@ -154,6 +155,7 @@ class D1EvalTest {
             val kind = kindOf(chosen)
             val typeHit = kind == row.actionType
             if (typeHit) tally.typeHits += 1
+            if (typeHit && row.actionType != "input_text" && row.actionType != "open_app") tally.typeHitsExpr += 1
             var targetHit = "-"
             if (row.actionType == "click" || row.actionType == "long_press") {
                 tally.taps += 1
@@ -194,6 +196,7 @@ class D1EvalTest {
         val attempts = rows.size.coerceAtLeast(1)
         val expressible = rows.count { it.actionType != "input_text" && it.actionType != "open_app" }
         val typeAcc = tally.typeHits.toDouble() / n
+        val typeAccExpr = tally.typeHitsExpr.toDouble() / expressible.coerceAtLeast(1)
         val hitRate = if (tally.taps > 0) tally.hits.toDouble() / tally.taps else 0.0
         val scrollAcc = if (tally.scrolls > 0) tally.scrollHits.toDouble() / tally.scrolls else 0.0
         val avgTokens = tally.promptTokens.toDouble() / n
@@ -202,7 +205,8 @@ class D1EvalTest {
         Log.i(
             "GetoD1",
             "D1EVAL_SUMMARY device=$device n=${tally.n} errors=${tally.errors} " +
-                "typeAcc=${"%.3f".format(typeAcc)} hit=${"%.3f".format(hitRate)} taps=${tally.taps} " +
+                "typeAcc=${"%.3f".format(typeAcc)} typeAccExpr=${"%.3f".format(typeAccExpr)} " +
+                "hit=${"%.3f".format(hitRate)} taps=${tally.taps} " +
                 "scroll=${"%.3f".format(scrollAcc)} scrolls=${tally.scrolls} " +
                 "coverage=${"%.3f".format(expressible.toDouble() / attempts)} " +
                 "promptTokens=${"%.1f".format(avgTokens)} prefillMs=${"%.1f".format(avgPrefill)} " +
