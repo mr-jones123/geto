@@ -1,0 +1,21 @@
+Hybrid, plain Nanbeige, warm OpenCL kernel cache (base-hyb2, sa1147811, 2026-12-24).
+Logcat lines, prefix stripped. On-disk libggml-opencl.so build id 9cff42235932cfb2ef5f52dfa98b6a8a96d46255.
+
+Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0xe98b1c08 in tid 9795 (DefaultDispatch), pid 9772 (mrjones123.geto)
+#00 pc 00000000004afe0c  /data/app/~~4kpTovcvQehiesJERgnnbg==/io.github.mrjones123.geto-eeuHVPBLCW7GQ5xnUUcIzw==/lib/arm64/libggml-opencl.so (ggml_cl_rope(ggml_backend*, ggml_tensor const*, ggml_tensor const*, ggml_tensor*)+104) (BuildId: 9cff42235932cfb2ef5f52dfa98b6a8a96d46255)
+#01 pc 000000000035f5e4  /data/app/~~4kpTovcvQehiesJERgnnbg==/io.github.mrjones123.geto-eeuHVPBLCW7GQ5xnUUcIzw==/lib/arm64/libggml-opencl.so (BuildId: 9cff42235932cfb2ef5f52dfa98b6a8a96d46255)
+#02 pc 00000000000aaccc  /data/app/~~4kpTovcvQehiesJERgnnbg==/io.github.mrjones123.geto-eeuHVPBLCW7GQ5xnUUcIzw==/lib/arm64/libggml-base.so (ggml_backend_sched_graph_compute_async+2304) (BuildId: 74e6b4b25b767e717402ec0ba22706da54a272c1)
+#03 pc 00000000002ed4e8  /data/app/~~4kpTovcvQehiesJERgnnbg==/io.github.mrjones123.geto-eeuHVPBLCW7GQ5xnUUcIzw==/lib/arm64/libllama.so (llama_context::graph_compute(ggml_cgraph*, bool)+224) (BuildId: c6bd83d70d701a31fd700df0cd8d3682d30b7ae1)
+#04 pc 00000000002ed190  /data/app/~~4kpTovcvQehiesJERgnnbg==/io.github.mrjones123.geto-eeuHVPBLCW7GQ5xnUUcIzw==/lib/arm64/libllama.so (llama_context::process_ubatch(llama_ubatch const&, llm_graph_type, llama_memory_context_i*, ggml_status&)+340) (BuildId: c6bd83d70d701a31fd700df0cd8d3682d30b7ae1)
+#05 pc 00000000002eeb58  /data/app/~~4kpTovcvQehiesJERgnnbg==/io.github.mrjones123.geto-eeuHVPBLCW7GQ5xnUUcIzw==/lib/arm64/libllama.so (llama_context::decode(llama_batch_ext const&)+2788) (BuildId: c6bd83d70d701a31fd700df0cd8d3682d30b7ae1)
+#06 pc 00000000002f8148  /data/app/~~4kpTovcvQehiesJERgnnbg==/io.github.mrjones123.geto-eeuHVPBLCW7GQ5xnUUcIzw==/lib/arm64/libllama.so (llama_decode+60) (BuildId: c6bd83d70d701a31fd700df0cd8d3682d30b7ae1)
+#07 pc 000000000001e158  /data/app/~~4kpTovcvQehiesJERgnnbg==/io.github.mrjones123.geto-eeuHVPBLCW7GQ5xnUUcIzw==/lib/arm64/libgeto.so (Java_io_github_mrjones123_geto_llm_NativeLlama_nativeGenerate+5220)
+#08 pc 00000000002b5ba0  /apex/com.android.art/lib64/libart.so (art_quick_generic_jni_trampoline+144) (BuildId: aec4376382e83b0e3a283e0ae4bd7e82)
+#09 pc 000000000029e794  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+612) (BuildId: aec4376382e83b0e3a283e0ae4bd7e82)
+
+ggml_cl_rope is at 0x4afda4; the crash is +0x68: ldr x13, [x20, #8] with x20 loaded from [dst+0x140].
+offsetof(struct ggml_tensor, extra) is 0x140 in the v1.2.0 header, so dst->extra held 0xe98b1c00
+(fault addr 0xe98b1c08) instead of a ggml_tensor_extra_cl pointer. GGML_ASSERT(dst->extra) passes
+because the value is non-zero. ggml_cl_compute_forward dispatches GGML_OP_ROPE to ggml_cl_rope when
+any of dst/src0/src1 has extra, which in a mixed GPUOpenCL+HTP0 schedule can be true while dst is
+not an OpenCL-buffer tensor.

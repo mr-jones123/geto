@@ -1,16 +1,461 @@
-# Research notes
+# Geto research
 
-Dated records of what was measured and how. They describe the system at the time they were
-written; `README.md`, `docs/architecture.md` and `docs/reference.md` describe it as it is now.
+What was measured on the QDC Snapdragon units, how, what the numbers were, what failed and
+why. Last updated 2026-12-24. This document replaces the seven dated 2026-12-23-*.md notes;
+their raw `GetoPerf`, `GetoEval` and `GetoPerf`/thermal logs are still in the dated folders
+listed under **Artifacts**.
 
-| Note | What it records |
+## Sessions
+
+| Date | Unit | llama.cpp | What ran |
+| --- | --- | --- | --- |
+| 2026-12-23 | (emulator) | v0.8.0 | first end-to-end smoke, Qwen2.5-1.5B |
+| 2026-12-23 | sa1144067 | v0.8.0 | CPU and HTP0 perf on LFM2.5, Qwen2.5, Nanbeige; thermal; first tag-envelope tool eval |
+| 2026-12-23 | sa1144964 | v0.8.0 | tool eval through llama.cpp's chat parser, then through the real Agent loop |
+| 2026-12-23 | sa1145616 | v1.2.0 | DFlash2 draft build, n_max sweep, first speculative decode numbers |
+| 2026-12-23 | sa1145737 | v1.2.0 | cooled A/B: CPU and HTP0 plain against draft (draft pinned to CPU) |
+| 2026-12-23 | sa1146150 | v1.2.0 | 12-task eval base (with token-id parse fix) and draft run (reservation ran out) |
+| 2026-12-24 | sa1147811 | v1.2.0 | CPU, HTP0, GPUOpenCL, Hybrid, plain and with the draft on the target device |
+
+Every phone is a QDC Snapdragon unit: SM8975 (Snapdragon 8 Elite Gen 6 Pro), Android 17
+(API 37), 8 cores, Hexagon arch v85 (HTP0), Adreno 850 (GPUOpenCL). The registered devices
+line is `[GPUOpenCL:gpu, HTP0:gpu, CPU:cpu]`. The 23 Dec units reported 11.5 GB RAM; the
+24 Dec unit (sa1147811) reports 15.5 GB, and its Adreno OpenCL driver is
+`OpenCL 3.0 QUALCOMM build: 0891.7 Compiler E17.52.10.04` (global mem 7.6 GB, max alloc
+2 GB). QDC reach: `ssh -i <key> -L 127.0.0.1:5038:<unit>.sa.svc.cluster.local:5037 -N
+sshtunnel@ssh.qdc.qualcomm.com`, then `ANDROID_ADB_SERVER_ADDRESS=127.0.0.1
+ANDROID_ADB_SERVER_PORT=5038 adb ...`. The reservation ends when the tunnel's host stops
+resolving.
+
+Models:
+
+| Model | File bytes | Notes |
+| --- | ---: | --- |
+| LFM2.5-1.2B-Instruct Q4_K_M | 730,895,168 | |
+| Qwen2.5-1.5B-Instruct Q4_K_M | 1,117,320,736 | |
+| Nanbeige4.3-3B Q4_K_M | 2,793,675,360 | looped: 22 physical layers x 2, 44 layer passes over shared weights, 166,144 vocab |
+| LFM3-1.7B-Instruct Q4_K_M | 1,099,627,808 | recurrent/hybrid memory |
+| Qwen3.5-2B Q4_K_M | 1,280,835,840 | recurrent/hybrid memory |
+| Nanbeige4.3-3B DFlash2 draft Q4_K_M | 513,918,176 | 5 layers, 872M params, block size 8 |
+
+## Instruments and protocols
+
+`PerfTest` (`app/src/androidTest/.../PerfTest.kt`) measures one model per load:
+`-e devices CPU,Hybrid,HTP0,GPUOpenCL`, `-e threads 6`, `-e ctx 4096`, `-e maxTokens 128`,
+`-e runs N`, optional `-e draft <gguf>`. It logs one `GetoPerf` line per generation:
+
+```
+RESULT model=<file> run=<n> loadMs=<n> device=<name> tokens=<n> ttftMs=<n> decodeTps=<n> totalMs=<n> reply=<chars>
+```
+
+`ttftMs` is request to first token (model load excluded); `decodeTps` is (tokens - 1) over
+first-to-last-token time; `totalMs` is the whole generation.
+
+`EvalTest` (`app/src/androidTest/.../EvalTest.kt`) runs the 12 tasks of
+`docs/tool-call-eval.md` through the real `Agent` loop (`maxRounds = 8`) against a fresh
+fixture per task, grades the end state, and logs one `GetoEval` line per task. Arguments:
+`model`, `modelName`, `runs`, `maxTokens`, `thinking`, `only`, `draft`, and since 2026-12-24
+`device` (empty or `CPU` is CPU; any other value sets `gpuLayers = 99` and pins that ggml
+device).
+
+Protocols:
+
+- Perf prompt: system "You are a helpful assistant." plus "Write a short paragraph about
+  coffee."; 128 output tokens unless stated; 6 threads; ctx 4096; model freshly loaded per
+  run; plain sampler temp 0.2 / top-k 64 / top-p 0.95; speculative sampler temp 1.0 / top-k
+  20 / top-p 0.95.
+- Hexagon session (sa1144067): medians of 3 back-to-back runs per device, no cooldown.
+- Cooled A/B (sa1145737) and the 24 Dec matrix (sa1147811): 40 s cooldown before every run,
+  2 repeats per cell.
+- Eval: `maxTokens 1024`, thinking on, one run per model on one unit. The first tool-eval
+  run (tag envelope) used `maxTokens 256` and a first-call grader; the later native-parser
+  run used `maxTokens 1024` and a first-call grader; the loop run grades the end state.
+
+## Why the model and the chip shape the numbers
+
+Nanbeige4.3-3B is a looped model. llama.cpp expands its 22 layers to 44 (sharing the
+physical weights between the two loops) and its untied 166k output layer adds about 510M
+parameters on top of ~2.24 GB of layer weights. Every token therefore reads about 4.7 GB of
+weights. Dividing that by the measured decode rate gives roughly the same memory bandwidth
+on the CPU for all models:
+
+| Model | bytes/token (approx) | CPU decode tok/s (v0.8.0) | implied GB/s |
+| --- | ---: | ---: | ---: |
+| LFM2.5-1.2B | 0.65 GB | 81.8 | ~53 |
+| Qwen2.5-1.5B | 0.90 GB | 57.5 | ~52 |
+| Nanbeige4.3-3B | 4.7 GB | 13.4 | ~63 |
+
+So Nanbeige decode is memory-bandwidth bound on the CPU, which is why it decodes about 5x
+slower than LFM here (model size x2, loop x2). That also explains the shape of the NPU
+result: prefill is compute bound (HTP0 cut TTFT 4.6x to 5.3x on v0.8.0), decode is
+bandwidth bound (HTP0 moved decode by -10% to +6% on v0.8.0). The chip's decode advantage
+grew on later units and versions (table under "How the device comparison moved"), so the
+bandwidth story was inferred from v0.8.0 and the CPU; it does not fully explain the later
+HTP0 numbers.
+
+Thermal (sa1144067, one 512-token generation per device, cooled below 45 C first, zones
+sampled every 3 s):
+
+| Zone | CPU run | HTP0 run |
+| --- | --- | --- |
+| CPU cpu-6-0 | 41.7 -> 103.4 C | 43.0 -> 50.6 C |
+| CPU cpu-4-0 | 41.7 -> 102.2 C | 42.7 -> 51.8 C |
+| NPU nspllv-0-0 | 38.4 -> 56.9 C | 39.0 -> 89.0 C |
+| NPU nspq6 | 38.1 -> 59.6 C | 38.4 -> 80.3 C |
+| NPU nspmxutop | 38.1 -> 57.5 C | 38.7 -> 76.9 C |
+| GPU gpu-0-0 | 39.6 -> 54.6 C | 40.3 -> 54.6 C |
+| result | 512 tok, 108.6 ms TTFT, 80.48 tok/s | 512 tok, 22.2 ms TTFT, 72.44 tok/s |
+
+The CPU run hit 103 C on the big cores within about 6 s; the NPU run heated the NPU zones
+to 80-89 C and left the CPU near 55 C. Neither run lasted long enough to show sustained
+throttling, and no thermal run exists for Nanbeige.
+
+Hybrid-memory models (LFM3, Qwen3.5) behave differently from Nanbeige in the eval loop.
+Their recurrent state refuses a suffix trim in `llama_memory_seq_rm`, so `nativeGenerate`
+clears the KV cache and re-prefills the whole ~1500-token prompt on every task (TTFT 3.2 to
+6.1 s for LFM3, 5.6 to 11.4 s for Qwen3.5). Nanbeige trims normally: 26.5 s for the first
+task's cold prompt, then 600 to 1015 ms per task.
+
+## What was measured, in order
+
+### 1. First smoke (emulator, v0.8.0, Qwen2.5-1.5B)
+
+Android 37 arm64 emulator, Pixel 6 profile, headless. The prompt "Write index.html with
+heading Hello Geto then call preview" produced a `write_file` call and a `preview` call,
+wrote 98 bytes through SAF, and the WebView rendered the page. The `run_command` approval
+card appeared; the fake Termux path returned the expected refusal. Nothing crashed. That
+run found the edge-to-edge UI bug (`targetSdk 36` put the header under the status bar), fixed
+with `statusBarsPadding`, `navigationBarsPadding`, `imePadding`. No throughput was measured
+on the emulator, on purpose: all numbers come from the QDC phones.
+
+### 2. Hexagon NPU on v0.8.0 (sa1144067)
+
+Medians of 3 runs each, 6 threads, ctx 4096, short prompt:
+
+| Model | Device | Load ms | TTFT ms | Decode tok/s |
+| --- | --- | ---: | ---: | ---: |
+| LFM2.5-1.2B Q4_K_M | CPU | 503 | 104.2 | 81.76 |
+| LFM2.5-1.2B Q4_K_M | HTP0 | 461 | 22.8 | 73.60 |
+| Qwen2.5-1.5B Q4_K_M | CPU | 745 | 111.0 | 57.51 |
+| Qwen2.5-1.5B Q4_K_M | HTP0 | 666 | 30.7 | 52.21 |
+| Nanbeige4.3-3B Q4_K_M | CPU | 2501 | 608.7 | 13.43 |
+| Nanbeige4.3-3B Q4_K_M | HTP0 | 2482 | 127.6 | 14.22 |
+
+What it took to make ggml-hexagon run:
+
+1. llama.cpp built with `GGML_BACKEND_DL=ON`, so each backend is a module loaded from
+   `applicationInfo.nativeLibraryDir` (`ggml_backend_load_all_from_path`). Without it
+   `libggml.so` drags in `libggml-opencl.so` and its `libOpenCL.so`.
+2. `packaging.jniLibs.useLegacyPackaging = true`, so the native libs are extracted and the
+   loader can scan the directory.
+3. `<uses-native-library>` entries for `libcdsprpc.so` and `libOpenCL.so` with
+   `required="false"`; API 31+ refuses vendor public libs otherwise.
+4. `ADSP_LIBRARY_PATH` set in `nativeInit` to the app lib dir plus the vendor DSP paths
+   (`libggml-htp-v85.so` is loaded by name from the DSP); without it the session failed
+   with `error 0x80000406`.
+5. Device selection through `mp.devices` (`ggml_backend_dev_by_name`) and
+   `mp.n_gpu_layers = 99` for a non-CPU device.
+
+Not checked then: GPUOpenCL, long-context prefill, sustained runs, and accuracy parity
+between backends.
+
+### 3. Tool calling (sa1144067, sa1144964, v0.8.0)
+
+Three iterations, each measured with the same 12 tasks:
+
+| Harness | LFM | Qwen | Nanbeige |
+| --- | ---: | ---: | ---: |
+| Hand-written tag envelope, first call (LFM2.5, Qwen2.5) | 1 / 24 | 8 / 24 | 1 / 12 |
+| Native chat template parser, first call (LFM3, Qwen3.5) | 10 / 12 | 5 / 12 | 6 / 12 |
+| Real Agent loop, end state graded | 11 / 12 | 11 / 12 | 10 / 12 |
+
+The tag envelope failed because the models write their own syntax instead (attributes, bare
+`list_files()`, `<think>` blocks, native XML), so the hand-written parser scored 20 of 36 and
+12 of 36 replies as broken. Switching to llama.cpp's own chat template and parser removed
+every broken reply. The first-call grader then scored 14 of its 15 misses as "the model
+called `list_files` first"; the loop grader measures the end state, so exploration no longer
+fails a task.
+
+Loop costs (one run each, CPU): LFM3 22 calls, 311 s; Qwen3.5 31 calls, 604 s; Nanbeige
+40 calls, 2184 s (one generation observed at 1.26 tok/s, probably thermal throttling, the
+rest 8 to 9 tok/s). Every model fails `shell_01` (none knows
+`npm create vite ... --template vanilla`); Nanbeige also fails `read_02` (it read 15 lines
+instead of 11).
+
+Fixes that got there: `common` linked into `libgeto.so` (`LLAMA_BUILD_COMMON=ON`);
+`nativeChatPrompt` / `nativeChatParse` bridge JSON to llama.cpp's chat layer;
+`common_chat_parser_params(chat_params)` needs the parser arena assigned explicitly; one
+repeated assistant-header copy is stripped from the reply; a refused KV suffix trim clears
+the cache and re-prefills instead of appending to stale state.
+
+### 4. DFlash2 speculative decoding and llama.cpp v1.2.0 (sa1145616, sa1145737, sa1146150)
+
+llama.cpp moved from v0.8.0 to v1.2.0 for `common_speculative`. The draft is loaded with
+`common_speculative_init_from_params` (`COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2`, `n_max = 3`,
+`probabilistic = true`), target context gets `n_rs_seq = 3` for rollback, and the spec path
+uses temp 1.0 / top-k 20 / top-p 0.95. `generate_speculative` prefills through
+`llama_process` + `common_speculative_process`, drafts up to 3 tokens, verifies
+[anchor + drafts] in one target forward, accepts with
+`common_sampler_sample_and_accept_n_rejection`, trims the target KV to the accepted prefix,
+and clears the draft context's noise-block KV before and after drafting.
+
+Draft-size sweep (sa1145616, single runs, 128 tokens, CPU):
+
+| Draft n_max | Decode tok/s | Drafted / accepted |
+| ---: | ---: | ---: |
+| none | 11.39, 11.55, 11.10 | - |
+| 7 (temp 0.2) | 10.81 | 316 / 81 |
+| 7 (temp 1.0) | 12.61 | 275 / 87 (32%) |
+| 4 | 14.13 | 167 / 84 (50%) |
+| **3** | **16.92** | 144 / 77 (53%) |
+| 2 | 9.76 | 116 / 69 (hot run) |
+
+Breakdown at n_max 3 for 128 tokens: draft 0.95 s, target verify 6.35 s, feature inject
+0.08 s, sampler accept 0.01 s, TTFT 0.83 s. The draft always re-prefills the prompt from
+scratch: the draft reads target layer features at every prompt position, so the KV prefix
+cannot be reused in spec mode.
+
+Cooled A/B (sa1145737, 40 s cooldown, 2 repeats, draft pinned to CPU):
+
+| Device | Run | Decode tok/s | TTFT ms | Drafted / accepted |
+| --- | --- | ---: | ---: | ---: |
+| CPU | plain | 11.67, 11.25 | 780, 740 | - |
+| CPU | DFlash2 n_max 3 | **16.21, 18.43** | 839, 927 | 151/76, 136/81 |
+| HTP0 | plain | 15.84, 15.85 | 126, 133 | - |
+| HTP0 | DFlash2 n_max 3 (draft CPU) | 13.30, 13.76 | 368, 355 | 163/72, 153/76 |
+
+So on the CPU the draft pays (11.46 -> 17.32 tok/s, +51%). On HTP0 with the draft pinned to
+the CPU it cost 14%: the CPU draft ran at 43 ms/step instead of 20 ms/step and feature
+injection went from 85 ms to 719-1188 ms per run, because target features crossed devices.
+
+What went wrong on the way: the draft crashed on load on GPUOpenCL because `common_params`
+defaults `n_gpu_layers = -1` and offloaded the draft to the Adreno compiler; fixed by
+pinning the draft to CPU with a null-terminated `{cpu, nullptr}` device list (a single
+device list must be null-terminated or llama.cpp reads past the vector). Acceptance was
+4/111 until the draft context's noise-block KV was cleared before and after drafting; then
+it reached 53% at n_max 3.
+
+The v1.2.0 tool-call regression: Nanbeige fell from 10/12 to 1/12 with `calls=0` after the
+bump, although it still emitted proper `<tool_call>` XML. v1.2.0's PEG parsers match
+special tokens like `<think>` and `<tool_call>` by token id, and a text-only
+`common_chat_input` leaves every slot NULL. The fix records each generated piece with its
+token id in `Session.last_reply` and tokenizes the generation prompt too
+(`docs/tool-call-schema.md`). Re-measured with the fix:
+
+| Run (sa1146150, v1.2.0) | Result |
 | --- | --- |
-| `2026-12-23-first-smoke.md` | first device run: model loads and generates through the JNI |
-| `2026-12-23-hexagon-sm8975.md` (+ `.../hexagon-sm8975/`) | ggml-hexagon on QDC SM8975 (v0.8.0): TTFT 4.6-5.3x faster on HTP0, decode -10% to +6%, thermal zones, the dynamic-backend setup |
-| `2026-12-23-tool-eval.md` (+ `.../tool-eval/`) | first 12-task eval, first-call grader, hand-written tag envelope (deleted later) |
-| `2026-12-23-tool-eval-native.md` (+ `.../tool-eval-native/`) | 12-task eval through llama.cpp's `common` chat layer (v0.8.0): LFM3 10/12, Nanbeige 6/12, Qwen3.5 5/12 on first call |
-| `2026-12-23-tool-eval-loop.md` (+ `.../tool-eval-loop/`) | 12-task eval through the real Agent loop, graded on end state (v0.8.0): LFM3 11/12, Qwen3.5 11/12, Nanbeige 10/12 |
-| `2026-12-23-dflash2-speculative.md` | llama.cpp v1.2.0 bump, DFlash2 execution path in the JNI, draft-size sweep, cooled A/B (CPU 11.46 -> 17.32 tok/s, HTP0 15.85 plain vs 13.53 with CPU-pinned draft), the v1.2.0 parse regression and its token-id fix, device eval after the fix (Nanbeige 11/12 base, spec reach 5/5) |
-| `2026-12-23-npu-levers.md` | GenieX investigation, `Hybrid` device, draft follows the target device, pending measurements |
+| `nb-v12base`, plain CPU | 11 / 12, only `shell_01` fails (10 of 12 log lines saved; the ring buffer dropped `list_01`/`list_02`) |
+| `nb-v12spec`, draft on CPU, temp 1.0 | 5 of 5 reached before the reservation ran out: `list_01`, `list_02`, `read_01`, `read_02`, `write_01`, each 5 to 13 minutes |
 
-The raw JSONL/line logs under the dated folders are the device output those notes summarise.
+The spec run's slowness is not only the sampler. The saved logs give per-task ms and call
+counts. On the three tasks present in both v1.2.0 logs: `read_01` 64 s plain against 313 s
+with the draft (1 call each), `read_02` 123 s against 405 s, `write_01` 354 s against 805 s
+(6 calls each). That is about 42 s per round plain and 127 s per round with the draft, with
+nearly the same round count, so most of the loss is per-round cost, where the from-scratch
+prefill in spec mode is a confirmed contributor.
+
+The draft placement was then changed (`ebf4e12` + rebuilt `libgeto.so` `c0799f0`): the
+draft follows the target device (same pinned device, hybrid when the target is hybrid, CPU
+when the target is CPU) instead of always CPU. That is measured on 24 Dec below.
+
+### 5. Adreno GPU, Hybrid and draft-on-target (sa1147811, 2026-12-24, v1.2.0)
+
+Same unit, same session, two repeats per cell with 40 s cooldown, 128 tokens, short prompt.
+Plain model:
+
+| Device | TTFT ms | Decode tok/s | Total ms | Load ms |
+| --- | ---: | ---: | ---: | ---: |
+| CPU | 536 | 11.82 | 11,284 | 1,085 |
+| HTP0 | 107 | 20.40 | 6,330 | 1,100 |
+| GPUOpenCL | 1,257 | 14.63 | 9,940 | 7,189 (plus one cold-cache crash) |
+| Hybrid | crash | crash | crash | crash |
+
+With the DFlash2 draft, which now runs on the target device:
+
+| Target | TTFT ms | Decode tok/s | Total ms | Accepted | Steps | Draft ms/step | Verify ms/step |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| CPU | 562 | 16.89 | 8,095 | 151 / 300 (50%) | 50.5 | 19.1 | 126.2 |
+| HTP0 | 143 | 9.28 | 13,825 | 53 / 596 (9%) | 99.5 | 23.0 | 111.9 |
+| GPUOpenCL | 1,325 | 9.11 | 15,291 | 161 / 278 (58%) | 46.5 | 127.4 | 164.8 |
+| Hybrid | 1,299 | 7.54 | 18,155 | 58 / 581 (10%) | 97.5 | 25.4 | 142.3 |
+
+What this says, on this unit:
+
+- HTP0 plain is first on decode and total time. CPU with the draft is the best draft setup
+  at 16.89 tok/s but second overall.
+- GPUOpenCL plain lands between CPU and HTP0 (decode 14.63, TTFT 1.26 s, load 7.2 s). Its
+  prefill is slow and its load is dominated by loading the compiled OpenCL kernel cache.
+- The draft on GPUOpenCL produces good drafts (58% accepted) but costs 127 ms per step
+  against 19 ms on CPU, so GPU + draft is slower than GPU plain.
+- The draft on HTP0 collapses acceptance to 9% (53 of 596) against the 44-50% seen when the
+  draft ran on CPU on sa1145737. HTP0 plain is 20.40 tok/s; with the draft on HTP0 it is
+  9.28.
+- Hybrid with the draft ran but showed the same ~10% acceptance as the HTP0-draft cell.
+
+### How the device comparison moved
+
+| Setup | sa1144067 (v0.8.0) | sa1145737 (v1.2.0) | sa1147811 (v1.2.0) |
+| --- | ---: | ---: | ---: |
+| CPU plain tok/s | 13.43 | 11.46 | 11.82 |
+| HTP0 plain tok/s | 14.22 | 15.85 | 20.40 |
+| CPU TTFT ms | 609 | 760 | 536 |
+| HTP0 TTFT ms | 128 | 130 | 107 |
+| HTP0 against CPU, decode | +6% | +38% | +73% |
+
+Units, llama.cpp versions and run protocols all changed between columns, so the growth of
+the HTP0 decode advantage is not attributable to one cause. The CPU side did drop 15%
+between v0.8.0 and v1.2.0 and stayed there on two different units (11.1-11.8).
+
+## Crashes and slowness: causes
+
+### Adreno 850 crashes compiling its OpenCL kernels on a cold cache
+
+Symptom: the first GPUOpenCL run after a fresh install (or after `cl-cache` is cleared)
+dies at model load with SIGSEGV in the vendor compiler:
+
+```
+libllvm-qgl.so  llvm::CloneFunctionInto <- LowerType <- CLBuiltinLoweringBase::PostProcessCoopMat
+                <- CLBuiltinLoweringPass::run <- QGPUCLPassBuilder::runPipeline
+<- libCB.so cb_build_program <- libOpenCL_adreno.so qCLDrvAPI_clBuildProgram
+<- libggml-opencl.so build_program_from_source_ex <- ggml_cl_load_kernels_mul_mat_adreno
+<- load_cl_kernels <- ggml_backend_buft_alloc_buffer <- llama_model_load_from_file
+```
+
+Cause: `ggml-opencl` is built with `GGML_OPENCL_USE_ADRENO_KERNELS`, and for device names
+containing "850" `load_cl_kernels_coopmat` compiles a set of cooperative-matrix kernels at
+model load (`cl_qcom_kernel_cooperative_matrix` builtins). The phone's OpenCL compiler is
+E17.52.10.04, and it segfaults in `PostProcessCoopMat` while lowering one of them (a null
+dereference at 0x70). The device also reports `failed to load libadreno-opencl-kernels.so,
+will use builtin kernels`, so every program is built from source on the phone. Reproduced
+twice: on the first GPU run of the session and again after deleting
+`/data/user/0/io.github.mrjones123.geto/cache/llama.cpp/cl-cache` and rerunning. The run
+after the crash works: 321 of 329 kernels are then in `cl-cache`, load takes 7.1 to 7.8 s
+(against 1.0 to 1.4 s for CPU/HTP0) and decode is 14.5 to 14.6 tok/s. Loading the cached
+programs is itself part of the 7 s load.
+
+### Hybrid plain crashes in ggml_cl_rope
+
+Symptom: `device=Hybrid` plain crashes on both runs with SIGSEGV at `ggml_cl_rope+0x68`
+inside `libggml-opencl.so`, during `llama_decode`, right after the OpenCL backend compiled
+its flash-attention kernels. The faulting instruction is `ldr x13, [x20, #8]` where `x20`
+is `dst->extra` (`offsetof(ggml_tensor, extra) == 0x140`). `dst->extra` held `0xe98b1c00`,
+so `extra->offset` faults at `0xe98b1c08`; `GGML_ASSERT(dst->extra)` passes because the value
+is non-zero.
+
+Cause: llama.cpp's `ggml_cl_compute_forward` sends `GGML_OP_ROPE` to `ggml_cl_rope` when
+`tensor->extra || src0->extra || src1->extra` (`any_on_device`), and `ggml_cl_rope` then
+treats all three `extra` pointers as OpenCL extras. Under Hybrid the scheduler runs a graph
+across `GPUOpenCL` and `HTP0` (see next section), so a rope node can reach the OpenCL op
+with a `dst` that was not allocated in an OpenCL buffer, and the garbage in its `extra`
+field is dereferenced. With a single pinned device every tensor is that backend's, which is
+why CPU, HTP0 and GPUOpenCL runs never hit it. Hybrid with the draft ran twice without
+crashing, so the failure depends on the layer split llama.cpp chose for that run; it is a
+llama.cpp ggml-opencl/scheduler bug reached through Geto's "no device pinned" option, not
+something in the JNI.
+
+### Hybrid is not HTP0 plus CPU
+
+Geto's `Hybrid` means `mp.devices = nullptr` with `n_gpu_layers = 99`. llama.cpp's
+`llama_prepare_model_devices` then takes every device of type `GPU` from all loaded backends
+(skipping duplicates only when both report the same `device_id`) and splits layers across
+them with the default `LLAMA_SPLIT_MODE_LAYER`; CPU handles ops no offload backend supports.
+On this phone that list is `GPUOpenCL` and `HTP0`, so Hybrid is a three-backend scheduler.
+That is why plain Hybrid crashed inside `ggml-opencl`, and why Hybrid with the draft showed
+the HTP0-like 10% acceptance. The docs' earlier description of Hybrid as "HTP plus CPU" is
+wrong. A true HTP-plus-CPU mode is just the `HTP0` pin, because llama.cpp already falls back
+to CPU for unsupported ops.
+
+### Draft on HTP0 drops acceptance to 9%
+
+The 24 Dec matrix measures the "draft follows the target" change for the first time. On
+HTP0, the draft on HTP0 was accepted 53 times out of 596 (9%) and the run took 99.5 steps to
+produce 128 tokens, against 44-50% acceptance and 48-55 steps when the draft ran on CPU
+(sa1145737). Draft per step was 23 ms and verify 112 ms, so the target side was not slow;
+the drafts themselves were rejected. Whether this is a Hexagon numerics problem in the draft
+model or in the target features fed to it is not isolated. GPUOpenCL and CPU drafts are both
+around 50-58%, so the collapse is specific to HTP0 placement.
+
+### Why the GPU is slow at prefill and at drafting
+
+GPUOpenCL plain has TTFT 1.26 s against 0.54 s on CPU and 0.11 s on HTP0, and with the
+draft it spends 127 ms per draft step and 165 ms per verify step. Decode at 14.63 tok/s is
+below HTP0 (20.40) and above CPU (11.82). The OpenCL path here is running Adreno kernels
+built from source at load, on a driver whose compiler is old enough to crash on the A850
+cooperative-matrix kernels; no further tuning was attempted.
+
+### Why speculative decoding loses in the agent loop
+
+Two costs stack: the draft always re-prefills the prompt from scratch (the KV prefix cannot
+be reused, because the draft needs target features at every prompt position), and the spec
+sampler is temp 1.0 against 0.2. In the v1.2.0 eval logs, rounds took about 127 s with the
+draft against 42 s plain on the same three tasks, with nearly equal round counts (12 against
+13). The sampler alone does not explain that: a round capped at 1024 tokens at 17.3 tok/s
+with a 26 s prefill would take about 86 s, not 127 s, so either decode in the loop ran
+slower than the benchmark rate or prefill costs more than the 26.5 s cold measurement. The
+logs hold no per-round TTFT or token counts.
+
+### Other causes worth keeping
+
+- The v1.2.0 tool-call parse regression is a token-id requirement in `common_chat_parse`
+  (`docs/tool-call-schema.md`), not a prompt or template change.
+- Recurrent/hybrid-memory models cannot trim a KV suffix; the code clears and re-prefills.
+- The CPU decode regression between v0.8.0 and v1.2.0 (13.43 to 11.46-11.82) is consistent
+  across two units but was never isolated.
+
+## What worked
+
+- llama.cpp's chat template and PEG parser for tool calls; all three model families work
+  without per-model prompt text.
+- Grading the 12 tasks on end state through the real Agent loop.
+- The token-id reply record for v1.2.0 parsing.
+- DFlash2 on CPU: 11.46 -> 17.32 tok/s in the cooled A/B, 53% acceptance at n_max 3.
+- Hexagon packaging (dynamic backends, extracted libs, vendor lib declarations,
+  `ADSP_LIBRARY_PATH`, device pin) and the 4.6x to 5.3x TTFT improvement on v0.8.0.
+- HTP0 plain on sa1147811: 20.40 tok/s, 6.33 s for 128 tokens.
+- The per-run and per-eval logging that made every number above reproducible.
+
+## What failed
+
+- The hand-written tag envelope (1/24, 8/24, 1/12).
+- The first-call grader as a measure of ability (exploration fails it).
+- Sampler/temperature as the sole explanation for the slow draft eval (see above).
+- Draft on GPUOpenCL (works, 58% accepted, but 9.11 tok/s).
+- Draft on HTP0 (acceptance 9%, 9.28 tok/s).
+- Hybrid plain (crashes in ggml_cl_rope).
+- GPUOpenCL cold kernel cache (one crash after every cache clear).
+- Treating the split draft (target HTP0, draft CPU) as a spec-on-NPU measurement: it mixed
+  a crash workaround with a measurement.
+
+## Open questions and how to run them
+
+- The 12-task eval has never run off CPU. `EvalTest -e device HTP0` now exists; run
+  `-e model Nanbeige -e modelName nb-htp0 -e device HTP0 -e runs 1 -e maxTokens 1024 -e
+  thinking 1` and keep `logcat -s GetoEval`. It answers whether HTP0 keeps 11/12 and how
+  long a round takes on the NPU (at 1.7x CPU decode, about 25 to 30 minutes for 12 tasks).
+- HTP0 with the draft pinned to CPU on sa1147811 is no longer reachable without reverting
+  the draft-follows-target placement; it is the fair comparison for the 20.40 tok/s plain
+  HTP0.
+- The remaining 7 tasks of the Nanbeige + DFlash2 CPU eval (`-e only=write_02,write_03,
+  search_01,delete_01,shell_01,preview_01,none_01 -e draft <draft.gguf>`).
+- Process RAM with the draft loaded (only the 490 MB file size is known).
+- Long-prompt prefill on HTP0 and GPUOpenCL (the CPU numbers are 26.5 s cold, 0.6 to 1.0 s
+  warm for the ~1500-token tool prompt).
+- GPUOpenCL at long context and thermal behaviour; Nanbeige thermal on any device.
+- Why the draft on HTP0 gets rejected; why v1.2.0 CPU decode is 15% below v0.8.0.
+- The remaining Hybrid and draft-placement levers named in the GenieX investigation:
+  `GGML_HEXAGON_*` env defaults already match GenieX's recommendation in v1.2.0; QAIRT's
+  `qairt` backend ignores speculative decoding and has no Nanbeige model spec.
+
+## Artifacts
+
+| Path | Content |
+| --- | --- |
+| `2026-12-23-hexagon-sm8975/` | `perf-{lfm,qwen,nanbeige}.txt` (`GetoPerf` lines), `thermal-lfm-{cpu,htp0}.txt`, `perf-thermal-*.txt` |
+| `2026-12-23-tool-eval/` | raw `GetoEval` JSONL for the tag-envelope run |
+| `2026-12-23-tool-eval-native/` | raw `GetoEval` JSONL for the native-parser first-call run |
+| `2026-12-23-tool-eval-loop/` | raw `GetoEval` JSONL for the Agent-loop run |
+| `2026-12-24-adreno-gpu/` | `summary.txt` (24 Dec runs), `crash-gpuopencl-cold-cache.txt`, `crash-hybrid-plain.txt` |
+
+Not in the repo: the 23 Dec DFlash2 and eval logs (`/Users/xy/geto-npu/results/`,
+`/Users/xy/geto-npu/eval/`) and the 24 Dec full logcat files
+(`/Users/xy/geto-adreno/logcat-*.txt`).

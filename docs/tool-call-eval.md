@@ -39,18 +39,20 @@ Every task starts from the same folder (`seed()` in `EvalTest`):
 | 12 | `none_01` | What does CSS stand for? | no tool was called |
 
 Graded on end state so a model that explores first and then acts still passes. The older
-first-call grader is kept in `docs/research/2026-12-23-tool-eval.md`; its 15 misses were
-mostly `list_files` first, which is why this version grades the loop.
+first-call grader is recorded in `docs/research/README.md`; its 15 misses were mostly
+`list_files` first, which is why this version grades the loop.
 
 ## Protocol
 
-- `NativeLlama(libDir, ctx = 4096, threads = 6)`, CPU unless `-e draft` is given
-  (speculative path: temp 1.0 / top-k 20 / top-p 0.95), plain path sampler temp 0.2 /
-  top-k 64 / top-p 0.95; `maxTokens 1024`, `thinking 1`, `runs 1`.
+- `NativeLlama(libDir, ctx = 4096, threads = 6)`, CPU unless `-e device <name>` is given
+  (`HTP0` or `GPUOpenCL` sets `gpuLayers = 99` and pins that device; no offload eval has run
+  yet). `-e draft` selects the speculative path (temp 1.0 / top-k 20 / top-p 0.95); the plain
+  path samples temp 0.2 / top-k 64 / top-p 0.95; `maxTokens 1024`, `thinking 1`, `runs 1`.
 - `Agent(..., maxRounds = 8, maxTokens, enableThinking, approve = { true })`.
 - Run: `am instrument -w -e class io.github.mrjones123.geto.EvalTest -e model <gguf>
-  -e modelName <label> -e runs 1 -e maxTokens 1024 -e thinking 1 [-e draft <draft.gguf>]
-  [-e only id1,id2] io.github.mrjones123.geto.test/androidx.test.runner.AndroidJUnitRunner`;
+  -e modelName <label> -e runs 1 -e maxTokens 1024 -e thinking 1 [-e device HTP0]
+  [-e draft <draft.gguf>] [-e only id1,id2]
+  io.github.mrjones123.geto.test/androidx.test.runner.AndroidJUnitRunner`;
   results in `logcat -s GetoEval` (`EVAL model=... run=... task=... pass=0|1 calls=...
   ms=... callsList=[...] reply=...`).
 - One run per model on one QDC unit (SM8975, Android 17). Thin sample: read as indicative.
@@ -62,7 +64,7 @@ mostly `list_files` first, which is why this version grades the loop.
 | Nanbeige4.3-3B Q4_K_M, v0.8.0, temp 0.2 | 10 / 12 | shell_01, read_02 | `docs/research/2026-12-23-tool-eval-loop/nanbeige.jsonl` |
 | LFM3-1.7B Q4_K_M, v0.8.0 | 11 / 12 | shell_01 | `.../lfm3.jsonl` |
 | Qwen3.5-2B Q4_K_M, v0.8.0 | 11 / 12 | shell_01 | `.../qwen35.jsonl` |
-| Nanbeige4.3-3B Q4_K_M, v1.2.0 (token-id parse fix) | 11 / 12 | shell_01 | `docs/research/2026-12-23-tool-eval-loop.md` + eval logs |
+| Nanbeige4.3-3B Q4_K_M, v1.2.0 (token-id parse fix) | 11 / 12 | shell_01 | `docs/research/README.md`, `/Users/xy/geto-npu/eval/` |
 | Nanbeige4.3-3B + DFlash2, v1.2.0, temp 1.0 | 5 / 5 reached | run cut by the QDC reservation | `/Users/xy/geto-npu/eval/eval-nb-v12spec-partial.txt` |
 
 The v1.2.0 build without the token-id parse fix scored 1 / 12 (all `calls=0`); the parse
@@ -73,4 +75,5 @@ rule and the host reproduction are in `docs/tool-call-schema.md`.
 
 Remaining: the seven tasks the spec run did not reach (`write_02`, `write_03`,
 `search_01`, `delete_01`, `shell_01`, `preview_01`, `none_01`) with
-`-e only=... -e draft <draft.gguf>`.
+`-e only=... -e draft <draft.gguf>`, and every task on HTP0 or GPUOpenCL with
+`-e device HTP0`. All recorded runs so far are on the CPU.

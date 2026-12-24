@@ -36,7 +36,7 @@ dialect therefore works without per-model prompt text.
 | Qwen3.5-2B | Qwen3-Coder XML | works on the same path |
 
 All three scored 10-11 of 12 on the 12-task eval before and after the layer landed
-(`docs/research/2026-12-23-tool-call-eval-loop.md` and `...-tool-eval-loop.md`).
+(`docs/research/README.md`).
 
 ## The v1.2.0 rule: parse from tokens, not from text
 

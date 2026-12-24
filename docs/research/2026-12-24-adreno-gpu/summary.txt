@@ -1,0 +1,62 @@
+== base-gpu1 device=GPUOpenCL draft=0 runs=1 13:05:50
+== base-cpu1 device=CPU draft=0 runs=1 13:07:13
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=1106 device=CPU tokens=128 ttftMs=524.8 decodeTps=11.88 totalMs=11219.0 reply=0
+== base-htp1 device=HTP0 draft=0 runs=1 13:08:10
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=1044 device=HTP0 tokens=128 ttftMs=106.2 decodeTps=20.42 totalMs=6324.8 reply=45
+== base-hyb1 device=Hybrid draft=0 runs=1 13:09:05
+== spec-cpu1 device=CPU draft=1 runs=1 13:10:03
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=1290 device=CPU tokens=128 ttftMs=557.3 decodeTps=17.59 totalMs=7776.6 reply=0
+draft device: cpu
+speculative draft attached: /data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf
+spec tokens=128 drafted=147 accepted=77 steps=49 ms draft=919 verify=6113 process=83 accept=10
+== spec-htp1 device=HTP0 draft=1 runs=1 13:11:07
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=1252 device=HTP0 tokens=128 ttftMs=146.3 decodeTps=9.26 totalMs=13861.8 reply=169
+draft device: HTP0
+speculative draft attached: /data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf
+spec tokens=128 drafted=296 accepted=27 steps=99 ms draft=2301 verify=11150 process=26 accept=177
+== spec-hyb1 device=Hybrid draft=1 runs=1 13:12:19
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=4525 device=Hybrid tokens=128 ttftMs=1248.8 decodeTps=7.63 totalMs=17888.6 reply=110
+draft device: hybrid
+speculative draft attached: /data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf
+spec tokens=128 drafted=289 accepted=30 steps=97 ms draft=2448 verify=13751 process=191 accept=214
+== spec-gpu1 device=GPUOpenCL draft=1 runs=1 13:13:32
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=8722 device=GPUOpenCL tokens=128 ttftMs=1346.3 decodeTps=8.85 totalMs=15702.2 reply=0
+draft device: GPUOpenCL
+speculative draft attached: /data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf
+spec tokens=128 drafted=143 accepted=79 steps=48 ms draft=5958 verify=7973 process=275 accept=110
+== base-gpu2 device=GPUOpenCL draft=0 runs=1 13:14:29
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=7256 device=GPUOpenCL tokens=128 ttftMs=1255.5 decodeTps=14.61 totalMs=9950.5 reply=0
+== base-cpu2 device=CPU draft=0 runs=1 13:15:44
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=1064 device=CPU tokens=128 ttftMs=547.7 decodeTps=11.76 totalMs=11348.0 reply=0
+== base-htp2 device=HTP0 draft=0 runs=1 13:16:39
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=1157 device=HTP0 tokens=128 ttftMs=107.2 decodeTps=20.39 totalMs=6336.0 reply=0
+== spec-cpu2 device=CPU draft=1 runs=1 13:17:37
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=1605 device=CPU tokens=128 ttftMs=566.0 decodeTps=16.18 totalMs=8412.9 reply=0
+draft device: cpu
+speculative draft attached: /data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf
+spec tokens=128 drafted=153 accepted=74 steps=52 ms draft=1008 verify=6633 process=99 accept=10
+== base-gpu3 device=GPUOpenCL draft=0 runs=1 13:18:43
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=7121 device=GPUOpenCL tokens=128 ttftMs=1258.6 decodeTps=14.65 totalMs=9929.7 reply=0
+== spec-gpu2 device=GPUOpenCL draft=1 runs=1 13:19:54
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=8439 device=GPUOpenCL tokens=128 ttftMs=1303.8 decodeTps=9.36 totalMs=14878.9 reply=6
+draft device: GPUOpenCL
+speculative draft attached: /data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf
+spec tokens=128 drafted=135 accepted=82 steps=45 ms draft=5891 verify=7352 process=207 accept=95
+== base-hyb2 device=Hybrid draft=0 runs=1 13:20:48
+12-23 21:20:40.573  9772  9795 F libc    : Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0xe98b1c08 in tid 9795 (DefaultDispatch), pid 9772 (mrjon
+io.github.mrjones123.geto.PerfTest:INSTRUMENTATION_RESULT: shortMsg=Process crashed.
+== spec-hyb2 device=Hybrid draft=1 runs=1 13:21:59
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=4406 device=Hybrid tokens=128 ttftMs=1349.3 decodeTps=7.44 totalMs=18420.6 reply=175
+draft device: hybrid
+speculative draft attached: /data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf
+spec tokens=128 drafted=292 accepted=28 steps=98 ms draft=2507 verify=14003 process=206 accept=221
+== spec-htp2 device=HTP0 draft=1 runs=1 13:23:03
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=1369 device=HTP0 tokens=128 ttftMs=140.3 decodeTps=9.30 totalMs=13789.0 reply=0
+draft device: HTP0
+speculative draft attached: /data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf
+spec tokens=128 drafted=300 accepted=26 steps=100 ms draft=2274 verify=11112 process=25 accept=176
+== base-gpu-cold1 device=GPUOpenCL draft=0 runs=1 13:24:26
+12-23 21:24:18.637 11517 11536 F libc    : Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x70 in tid 11536 (DefaultDispatch), pid 11517 (mrjones12
+io.github.mrjones123.geto.PerfTest:INSTRUMENTATION_RESULT: shortMsg=Process crashed.
+== base-gpu-cold2 device=GPUOpenCL draft=0 runs=1 13:25:32
+RESULT model=Nanbeige4.3-3B-Q4_K_M.gguf run=0 loadMs=7834 device=GPUOpenCL tokens=128 ttftMs=1251.9 decodeTps=14.48 totalMs=10020.1 reply=86

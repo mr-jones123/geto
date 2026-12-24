@@ -138,7 +138,12 @@ class EvalTest {
         val root = File(context.filesDir, "eval-project")
 
         val draft = arguments.getString("draft")
+        val device = arguments.getString("device")?.takeIf { it.isNotEmpty() && it != "CPU" }
         val llm = NativeLlama(context.applicationInfo.nativeLibraryDir, 4096, 6)
+        if (device != null) {
+            llm.device = device
+            llm.gpuLayers = 99
+        }
         llm.draftPath = draft
         llm.load(model)
 

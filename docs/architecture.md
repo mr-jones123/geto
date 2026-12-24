@@ -86,8 +86,9 @@ returns "Stopped after N rounds without an answer."
 `load()`:
 
 - `device: String?`: null or `"CPU"` (everything on CPU), `"Hybrid"` (no pinned ggml device,
-  `ngl = 99`, llama.cpp's per-tensor HTP+CPU scheduler), or a registered ggml device name
-  (`"HTP0"`, `"GPUOpenCL"`) pinning offload to it.
+  `ngl = 99`, so llama.cpp's default device selection takes every GPU-type device, here
+  `GPUOpenCL` and `HTP0`; plain Hybrid crashes in `ggml_cl_rope`, see `docs/research/README.md`),
+  or a registered ggml device name (`"HTP0"`, `"GPUOpenCL"`) pinning offload to it.
 - `gpuLayers: Int`: 0 for CPU, 99 otherwise (set by the caller).
 - `draftPath: String?`: a DFlash2 draft GGUF. `findDraft` (`llm/Draft.kt`) finds one next
   to the model with the same base name and `dflash2` in the file name.

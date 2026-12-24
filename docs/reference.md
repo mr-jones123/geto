@@ -65,7 +65,7 @@ Fields set before `load(path)`:
 | Field | Values | Effect |
 | --- | --- | --- |
 | `device` | `null`, `"CPU"` | CPU only: `mp.n_gpu_layers = 0`, no offload (`gpuLayers` must be 0) |
-| `device` | `"Hybrid"` | no pinned ggml device, `n_gpu_layers = gpuLayers` (99): llama.cpp's per-tensor HTP+CPU scheduler |
+| `device` | `"Hybrid"` | no pinned ggml device, `n_gpu_layers = gpuLayers` (99): llama.cpp's default device selection, which on this chip is `GPUOpenCL` + `HTP0` + CPU (plain Hybrid crashes in `ggml_cl_rope`; see `docs/research/README.md`) |
 | `device` | `"HTP0"`, `"GPUOpenCL"`, any registered ggml device name | `mp.devices = {dev, nullptr}` pins offload to it; `n_gpu_layers = gpuLayers` |
 | `gpuLayers` | 0 or 99 | layers offered for offload; callers set 0 for CPU, 99 otherwise |
 | `draftPath` | path or null | DFlash2 draft GGUF; when set, generation takes the speculative path |
@@ -263,6 +263,7 @@ decodeTps=... totalMs=... reply=<chars>`; the `geto` tag logs the spec lines.
 | `thinking` | 1 | `0` sets `enableThinking = false` |
 | `only` | all | comma list of task ids |
 | `draft` | none | DFlash2 draft GGUF path |
+| `device` | `CPU` | empty or `CPU` keeps the CPU; any other value (e.g. `HTP0`, `GPUOpenCL`) sets `gpuLayers = 99` and pins that device |
 
 It runs the 12 tasks (`docs/tool-call-eval.md`) with `NativeLlama(libDir, 4096, 6)`,
 `Agent(..., maxRounds = 8, maxTokens = maxTokens, enableThinking = thinking,
@@ -273,7 +274,8 @@ callsList=[...] reply=<300 chars>`.
 ## Phone facts and QDC access
 
 - QDC unit SM8975 = Snapdragon 8 Elite Gen 6 Pro, Hexagon arch v85, Android 17 / API 37,
-  11.5 GB RAM, 8 cores. Devices line: `[GPUOpenCL:gpu, HTP0:gpu, CPU:cpu]`.
+  8 cores, 11.5 GB RAM on the 23 Dec units and 15.5 GB on sa1147811; Adreno 850 with OpenCL
+  driver compiler E17.52.10.04. Devices line: `[GPUOpenCL:gpu, HTP0:gpu, CPU:cpu]`.
 - Models used: `Nanbeige4.3-3B-Q4_K_M.gguf` (2,793,675,360 B),
   `Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf` (513,918,176 B), plus LFM3-1.7B, Qwen3.5-2B,
   Qwen2.5-1.5B, LFM2.5-1.2B Q4_K_M on earlier units.
@@ -291,8 +293,17 @@ callsList=[...] reply=<300 chars>`.
   keep `last_reply` token ids (`docs/tool-call-schema.md`).
 - A draft attached with `device = HTP0` before this change ran the draft on CPU (pinned):
   that was a GPUOpenCL crash workaround, not a measurement; the code now places the draft
-  with the target.
-- `Hybrid` targets and draft-on-HTP0 have no numbers yet.
+  with the target. Measured 2026-12-24: the draft on HTP0 is accepted only 9% of the time and
+  makes HTP0 slower than plain (9.28 against 20.40 tok/s); the draft on GPUOpenCL is 58%
+  accepted but 127 ms per step.
+- `Hybrid` is not HTP+CPU: with no device pinned llama.cpp takes every GPU-type device, here
+  `GPUOpenCL` and `HTP0`. Plain Hybrid crashes in `ggml_cl_rope` (a `dst->extra` that is not
+  an OpenCL extra); pin a device instead.
+- `GPUOpenCL` crashes once in the Adreno OpenCL compiler (`PostProcessCoopMat`) while
+  building its cooperative-matrix kernels when the kernel cache is empty; the next run works
+  and loads in about 7 s.
+- `EvalTest` has only ever run on the CPU; the `device` argument exists so the 12-task eval
+  can run on HTP0.
 - Spec path re-prefills every turn; plain path reuses the KV prefix.
 - Samplers differ between paths: spec temp 1.0 / top-k 20 / top-p 0.95, plain temp 0.2 /
   top-k 64 / top-p 0.95.

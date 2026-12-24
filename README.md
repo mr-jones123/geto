@@ -31,11 +31,11 @@ Native libraries are prebuilt and committed in `app/src/main/jniLibs/arm64-v8a` 
 
 That script rebuilds llama.cpp from the submodule and recompiles `geto_jni.cpp`; for a JNI-only change, compile just `libgeto.so` against the existing `pkg` in the work dir (see `docs/reference.md`, "Build").
 
-On the phone: pick a GGUF, pick a folder under Documents or Download, ask for a page. If a DFlash2 draft GGUF sits next to the model with the same base name (`Nanbeige4.3-3B-Q4_K_M.gguf` + `Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf`), it is attached automatically and the device chip reads `<device> + DFlash2`. The device chip cycles `CPU -> Hybrid -> GPUOpenCL -> HTP0`; `Hybrid` is llama.cpp's per-tensor HTP+CPU scheduler.
+On the phone: pick a GGUF, pick a folder under Documents or Download, ask for a page. If a DFlash2 draft GGUF sits next to the model with the same base name (`Nanbeige4.3-3B-Q4_K_M.gguf` + `Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf`), it is attached automatically and the device chip reads `<device> + DFlash2`. The device chip cycles `CPU -> Hybrid -> GPUOpenCL -> HTP0`. `Hybrid` pins no device, so llama.cpp schedules across every offload backend at once (`GPUOpenCL` and `HTP0` here); plain `Hybrid` crashes in `ggml-opencl`, so pin a device. See `docs/research/README.md`.
 
 ## Measured numbers
 
-All numbers are from QDC Snapdragon units (SM8975, Android 17, 11.5 GB RAM, 8 cores, Hexagon arch v85), 128 output tokens unless stated, model freshly loaded per run. Raw artifacts and protocols: `docs/research/`.
+All numbers are from QDC Snapdragon units (SM8975, Android 17, 8 cores, Hexagon arch v85, 11.5 or 15.5 GB RAM), 128 output tokens unless stated, model freshly loaded per run. Raw artifacts and protocols: `docs/research/`.
 
 **DFlash2 speculative decoding, Nanbeige4.3-3B Q4_K_M** (cooled A/B, 40 s cooldown, 2 repeats each, 6 threads, ctx 4096; sampler temp 0.2 on the plain path, temp 1.0 / top-k 20 / top-p 0.95 on the spec path; draft n_max 3):
 
@@ -44,7 +44,18 @@ All numbers are from QDC Snapdragon units (SM8975, Android 17, 11.5 GB RAM, 8 co
 | CPU | 11.46 (11.67, 11.25) | **17.32** (16.21, 18.43) |
 | HTP0 | 15.85 (15.84, 15.85) | 13.53 (13.30, 13.76) |
 
-The HTP0 + draft cell had the draft pinned to CPU (the only configuration built before 2026-12-23 evening), which is why it lost; the draft now follows the target device and that cell is unmeasured. Draft n_max 4 gave 14.13 tok/s and n_max 7 gave 12.61 on CPU; the pick of 3 predates the draft-device change.
+The HTP0 + draft cell had the draft pinned to CPU (the only configuration built before 2026-12-23 evening), which is why it lost. Draft n_max 4 gave 14.13 tok/s and n_max 7 gave 12.61 on CPU; the pick of 3 predates the draft-device change.
+
+**The same matrix on 2026-12-24 (sa1147811, v1.2.0, 40 s cooldown, 2 repeats), draft now on the target device:**
+
+| Device | Plain tok/s / TTFT ms | With draft tok/s / TTFT ms | Draft accepted |
+| --- | ---: | ---: | ---: |
+| CPU | 11.82 / 536 | 16.89 / 562 | 50% |
+| HTP0 | **20.40 / 107** | 9.28 / 143 | 9% |
+| GPUOpenCL | 14.63 / 1,257 | 9.11 / 1,325 | 58% |
+| Hybrid | crash | 7.54 / 1,299 | 10% |
+
+HTP0 plain leads on this unit; the draft on HTP0 loses because its acceptance collapses to 9% against 50% on CPU. GPUOpenCL works only after one crash on a cold OpenCL kernel cache, and its draft is 127 ms per step. Hybrid is not the HTP+CPU scheduler it was described as: with no device pinned llama.cpp takes both GPU backends.
 
 **Hexagon NPU, llama.cpp v0.8.0** (median of 3 runs, 6 threads, ctx 4096, temp 0.2, short prompt):
 
@@ -80,7 +91,7 @@ $ADBQ shell 'am instrument -w -e class io.github.mrjones123.geto.PerfTest \
   -e devices CPU,Hybrid,HTP0 -e threads 6 -e ctx 4096 -e maxTokens 128 -e runs 1 \
   io.github.mrjones123.geto.test/androidx.test.runner.AndroidJUnitRunner'
 $ADBQ logcat -d -s geto GetoPerf
-# 12-task tool eval (optional -e draft <draft.gguf>, -e only write_01,none_01)
+# 12-task tool eval (optional -e device HTP0, -e draft <draft.gguf>, -e only write_01,none_01)
 $ADBQ shell 'am instrument -w -e class io.github.mrjones123.geto.EvalTest \
   -e model <model.gguf> -e modelName nanbeige -e runs 1 -e maxTokens 1024 -e thinking 1 \
   io.github.mrjones123.geto.test/androidx.test.runner.AndroidJUnitRunner'
@@ -97,13 +108,15 @@ QDC access is an SSH tunnel to the unit's adb port (`ssh -i <key> -L 127.0.0.1:5
 | `docs/reference.md` | every option, argument, limit, file and command |
 | `docs/tool-call-schema.md` | how tool calls are rendered and parsed through llama.cpp's chat layer, and the v1.2.0 token-id requirement |
 | `docs/tool-call-eval.md` | the 12-task eval: fixture, tasks, pass rules, protocol |
-| `docs/research/README.md` | index of dated research notes with the measured numbers |
+| `docs/research/README.md` | the research: methods, numbers, failures and causes across every device session |
 
 ## Where it stands
 
 Verified on a device: the 12-task eval numbers above; DFlash2 decode speed on CPU and HTP0; the v1.2.0 tool-call parse fix (Nanbeige 1/12 -> 11/12); Hexagon TTFT/decode/thermal numbers (on v0.8.0).
 
-Not yet verified: `Hybrid` device and draft-on-target-device numbers (code landed, no device session since); the remaining 7 tasks of the Nanbeige + DFlash2 eval; process RAM with a draft loaded (only the 490 MB file size is verified); v1.2.0 Hexagon decode numbers on the other models.
+Also verified on 2026-12-24: CPU, HTP0, GPUOpenCL and Hybrid with and without the draft; the draft-on-target placement; the Adreno 850 cold-cache crash and the Hybrid plain crash (causes in `docs/research/README.md`).
+
+Not yet verified: the 12-task eval on HTP0 or GPUOpenCL (it has only run on CPU; `EvalTest` now takes `-e device`); the remaining 7 tasks of the Nanbeige + DFlash2 eval; process RAM with a draft loaded (only the 490 MB file size is verified); v1.2.0 Hexagon decode numbers on the other models; HTP0 with the draft pinned to CPU on the current unit.
 
 ## Limitations
 
@@ -112,5 +125,7 @@ Not yet verified: `Hybrid` device and draft-on-target-device numbers (code lande
 - The speculative path always prefills the prompt from scratch (the draft needs target features at every prompt position), so time to first token is higher than plain mode there.
 - The speculative path uses temp 1.0 / top-k 20 / top-p 0.95 (the DFlash2 card's agentic setting); the plain path uses temp 0.2 / top-k 64. They are not unified.
 - 12-task eval misses `shell_01` for every model: none of them knows the non-interactive `npm create vite ... --template vanilla` invocation.
+- `Hybrid` (nothing pinned) makes llama.cpp split layers across `GPUOpenCL` and `HTP0`; plain `Hybrid` crashes in `ggml_cl_rope` on this build, so pin a device. A true HTP+CPU mode is the `HTP0` pin, since llama.cpp already sends ops it cannot do to the CPU.
+- `GPUOpenCL` crashes once in the Adreno compiler on a cold OpenCL kernel cache (after install or cache clear); the retry works and its load is about 7 s.
 - Public Hugging Face repositories only; no images or audio; ARM64 only; the app does not run on x86 emulators.
 - llama.cpp v1.2.0 requires tool-call parsing from generated token ids for templates whose special tokens are tokenized by id (Nanbeige); a text-only parser call silently returns zero tool calls (`docs/tool-call-schema.md`).

@@ -1,0 +1,23 @@
+GPUOpenCL, plain Nanbeige, first run after the OpenCL kernel cache was cleared (base-gpu-cold1, sa1147811, 2026-12-24).
+Logcat lines, prefix stripped.
+
+Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x70 in tid 11536 (DefaultDispatch), pid 11517 (mrjones123.geto)
+Cause: null pointer dereference
+#00 pc 000000000103a528  /vendor/lib64/libllvm-qgl.so (llvm::CloneFunctionInto(llvm::Function*, llvm::Function const*, llvm::ValueMap<llvm::Value const*, llvm::WeakTrackingVH, llvm::ValueMapConfig<llvm::Value const*, llvm::sys::SmartMutex<false>>>&, llvm::CloneFunctionChangeType, llvm::SmallVectorImpl<llvm::ReturnInst*>&, char const*, llvm::ClonedCodeInfo*, llvm::ValueMapTypeRemapper*, llvm::ValueMaterializer*)+56) (BuildId: e73eea03221340e9b47d082c4902a8c3)
+#01 pc 0000000002390e3c  /vendor/lib64/libllvm-qgl.so ((anonymous namespace)::LowerType(llvm::Module*, llvm::ValueMapTypeRemapper*)+1468) (BuildId: e73eea03221340e9b47d082c4902a8c3)
+#02 pc 0000000002376b10  /vendor/lib64/libllvm-qgl.so (llvm::CLBuiltinLoweringBase::PostProcessCoopMat()+108) (BuildId: e73eea03221340e9b47d082c4902a8c3)
+#03 pc 00000000023752b4  /vendor/lib64/libllvm-qgl.so (llvm::CLBuiltinLoweringBase::runCLBuiltinLowering(llvm::Module&)+796) (BuildId: e73eea03221340e9b47d082c4902a8c3)
+#04 pc 00000000023753b4  /vendor/lib64/libllvm-qgl.so (llvm::CLBuiltinLoweringPass::run(llvm::Module&, llvm::AnalysisManager<llvm::Module>&)+124) (BuildId: e73eea03221340e9b47d082c4902a8c3)
+#05 pc 00000000011f0f00  /vendor/lib64/libllvm-qgl.so (llvm::PassManager<llvm::Module, llvm::AnalysisManager<llvm::Module>>::run(llvm::Module&, llvm::AnalysisManager<llvm::Module>&)+232) (BuildId: e73eea03221340e9b47d082c4902a8c3)
+#06 pc 00000000024545cc  /vendor/lib64/libllvm-qgl.so (llvm::QGPUCLPassBuilder::runPipeline(llvm::Module*)+64) (BuildId: e73eea03221340e9b47d082c4902a8c3)
+#07 pc 00000000035b52d4  /vendor/lib64/libllvm-qgl.so (QCLCCompiler::generateHandleFromFrontendIR(cl_compiler_target, unsigned int, cl_compiler_source_lang, CompilerOptions const&, llvm::Module*)+860) (BuildId: e73eea03221340e9b47d082c4902a8c3)
+#08 pc 00000000035ba768  /vendor/lib64/libllvm-qgl.so (QCLCCompiler::compileToIR(cl_compiler_target, unsigned int, char const*, unsigned int, char const**, char const**, char const*, unsigned long, cl_compiler_source_lang)+3772) (BuildId: e73eea03221340e9b47d082c4902a8c3)
+#09 pc 00000000035c9bac  /vendor/lib64/libllvm-qgl.so (std::__1::__function::__func<(anonymous namespace)::compileSource(_cl_compiler_llvm_instance*, cl_compiler_target, unsigned int, char const*, unsigned int, char const**, char const**, char const*, unsigned long, cl_compiler_source_lang, void*)::$_0, _cl_compiler_handle* ()>::operator()()+60) (BuildId: e73eea03221340e9b47d082c4902a8c3)
+#10 pc 00000000035c9a68  /vendor/lib64/libllvm-qgl.so ((anonymous namespace)::startUsingLLVMRelatedAPIThreadSafe(_cl_compiler_llvm_instance*, cl_compiler_target, char const*, std::__1::function<_cl_compiler_handle* ()>)+264) (BuildId: e73eea03221340e9b47d082c4902a8c3)
+#11 pc 00000000035c98b0  /vendor/lib64/libllvm-qgl.so ((anonymous namespace)::startUsingLLVMRelatedAPI(_cl_compiler_llvm_instance*, cl_compiler_target, char const*, std::__1::function<_cl_compiler_handle* ()>)+276) (BuildId: e73eea03221340e9b47d082c4902a8c3)
+
+Top frames: libllvm-qgl.so llvm::CloneFunctionInto <- LowerType <- CLBuiltinLoweringBase::PostProcessCoopMat
+<- CLBuiltinLoweringPass::run <- QGPUCLPassBuilder::runPipeline <- QCLCCompiler <- libCB.so cb_build_program
+<- libOpenCL_adreno.so qCLDrvAPI_clBuildProgram <- libggml-opencl.so build_program_from_source_ex
+<- ggml_cl_load_kernels_mul_mat_adreno <- load_cl_kernels <- ggml_backend_buft_alloc_buffer.
+Fault: SIGSEGV code 1 SEGV_MAPERR fault addr 0x70 (null pointer dereference).
