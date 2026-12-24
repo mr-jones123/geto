@@ -119,7 +119,7 @@ Verified on a device: the 12-task eval numbers above; DFlash2 decode speed on CP
 
 Also verified on 2026-12-24: CPU, HTP0, GPUOpenCL and Hybrid with and without the draft; the draft-on-target placement; the Adreno 850 cold-cache crash and the Hybrid plain crash (causes in `docs/research/README.md`).
 
-Not yet verified: the 12-task eval on HTP0 or GPUOpenCL (it has only run on CPU; `EvalTest` now takes `-e device`); the remaining 7 tasks of the Nanbeige + DFlash2 eval; process RAM with a draft loaded (only the 490 MB file size is verified); v1.2.0 Hexagon decode numbers on the other models; HTP0 with the draft pinned to CPU on the current unit.
+Not yet verified: the 12-task eval on GPUOpenCL (HTP0 is done: 11/12 in 726 s on the SM8850 unit, `docs/research/README.md` section 6); the remaining 7 tasks of the Nanbeige + DFlash2 eval; process RAM with a draft loaded (only the 490 MB file size is verified); v1.2.0 Hexagon decode numbers on the other models; HTP0 with the draft pinned to CPU on the current unit.
 
 ## Limitations
 

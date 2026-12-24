@@ -388,6 +388,7 @@ aggregates the run JSONs into `report.md` (artifacts:
 | Nanbeige CPU + DFlash2 | - | 12.83 tok/s, TTFT 641 ms, total 10.5 s | 4266 / 4271 MB | cpu 104.2 C, modem 94.2 C |
 | Nanbeige HTP0 + DFlash2 (draft on HTP0) | - | 7.91 tok/s, TTFT 179 ms, total 16.2 s, 26/297 accepted | 791 / 791 MB | npu 96.1 C, cpu 79.9 C |
 | d1-2B HTP0, 100 rows | typeAcc 0.690, typeAccExpr 0.767, hit 0.533, scroll 0.389 | 1357 ms/decision, prefill 1343 ms, 6462 prompt tokens | 396 / 593 MB | npu 105.4 C, cpu 102.4 C, modem 91.9 C |
+| Nanbeige HTP0, 12-task eval | 11/12 (`shell_01` fails) | 726 s total, 25 to 145 s per task | 396 / 792 MB | npu 105.4 C, cpu 88.8 C, modem 91.5 C |
 
 What it shows:
 
@@ -412,6 +413,12 @@ What it shows:
   Capacity stays 100%, `current_now` stays 2 to 14 mA (0.02 to 0.05 W in the harness) in
   every run, and `charge_counter` never moves, against hundreds of mA a real phone draws.
   The harness records and integrates the axis, but these are idle-level samples, not energy.
+- The 12-task eval on HTP0 (the quality axis for Nanbeige) scored 11/12 (`shell_01` fails,
+  as on the CPU runs) in 726 s for 12 tasks against 2702 s on the SM8975 CPU, with 25 to
+  145 s per task and 12.6 to 12.7 tok/s decode; memory stayed at the HTP0 baseline and the
+  peak was the same NPU zone (105.4 C) as the d1 run. The `EvalTest` command line was
+  `-e model <Nanbeige> -e modelName nanbeige-htp0 -e device HTP0 -e runs 1 -e maxTokens 1024
+  -e thinking 1`.
 - The d1-2B quality numbers match the SM8975 run (typeAcc 0.690, hit 0.533, scroll 0.389)
   and the latency is slightly lower (1357 ms per decision against 1470 ms).
 
@@ -542,10 +549,8 @@ logs hold no per-round TTFT or token counts.
 
 ## Open questions and how to run them
 
-- The 12-task eval has never run off CPU. `EvalTest -e device HTP0` now exists; run
-  `-e model Nanbeige -e modelName nb-htp0 -e device HTP0 -e runs 1 -e maxTokens 1024 -e
-  thinking 1` and keep `logcat -s GetoEval`. It answers whether HTP0 keeps 11/12 and how
-  long a round takes on the NPU (at 1.7x CPU decode, about 25 to 30 minutes for 12 tasks).
+- The 12-task eval has not run on GPUOpenCL (HTP0 is done: 11/12 in 726 s, section 6).
+  `EvalTest -e device GPUOpenCL` runs it; expect the slow prefill to dominate.
 - HTP0 with the draft pinned to CPU on sa1147811 is no longer reachable without reverting
   the draft-follows-target placement; it is the fair comparison for the 20.40 tok/s plain
   HTP0.
@@ -556,8 +561,8 @@ logs hold no per-round TTFT or token counts.
   path for the 8 rows that need it, and choose between screenshot/vision input and a
   learned node reranker for the 14/25 unlabeled icon targets. Re-run `D1EvalTest` with
   `-e devices HTP0 -e limit 100`.
-- d1-2B accuracy and latency on CPU again (the CPU arm was stopped after ~6/100 rows).st HTP0: the model is deterministic per device in principle,
-  but a 15-row CPU run is too small to show it; compare the same 15 rows on HTP0.
+- d1-2B accuracy and latency on CPU again (the CPU arm was stopped after ~6/100 rows);
+  compare the same 15 rows on HTP0 to check parity per device.
 - Long-prompt prefill on HTP0 and GPUOpenCL (the CPU numbers are 26.5 s cold, 0.6 to 1.0 s
   warm for the ~1500-token tool prompt).
 - GPUOpenCL at long context and thermal behaviour; Nanbeige thermal on any device.

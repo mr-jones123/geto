@@ -66,6 +66,7 @@ first-call grader is recorded in `docs/research/README.md`; its 15 misses were m
 | Qwen3.5-2B Q4_K_M, v0.8.0 | 11 / 12 | shell_01 | `.../qwen35.jsonl` |
 | Nanbeige4.3-3B Q4_K_M, v1.2.0 (token-id parse fix) | 11 / 12 | shell_01 | `docs/research/README.md`, `/Users/xy/geto-npu/eval/` |
 | Nanbeige4.3-3B + DFlash2, v1.2.0, temp 1.0 | 5 / 5 reached | run cut by the QDC reservation | `/Users/xy/geto-npu/eval/eval-nb-v12spec-partial.txt` |
+| Nanbeige4.3-3B Q4_K_M, v1.2.0, SM8850 HTP0 | 11 / 12 | shell_01 | `docs/research/2026-12-24-bench-sm8850/eval-htp0.json` |
 
 The v1.2.0 build without the token-id parse fix scored 1 / 12 (all `calls=0`); the parse
 rule and the host reproduction are in `docs/tool-call-schema.md`.
@@ -75,5 +76,5 @@ rule and the host reproduction are in `docs/tool-call-schema.md`.
 
 Remaining: the seven tasks the spec run did not reach (`write_02`, `write_03`,
 `search_01`, `delete_01`, `shell_01`, `preview_01`, `none_01`) with
-`-e only=... -e draft <draft.gguf>`, and every task on HTP0 or GPUOpenCL with
-`-e device HTP0`. All recorded runs so far are on the CPU.
+`-e only=... -e draft <draft.gguf>`, and the whole set on GPUOpenCL with
+`-e device GPUOpenCL`. The HTP0 set is done (`-e device HTP0`, 11/12).
