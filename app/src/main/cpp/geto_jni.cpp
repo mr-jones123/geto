@@ -493,8 +493,9 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
     }
     llama_context_params cp = llama_context_default_params();
     cp.n_ctx = static_cast<uint32_t>(nCtx);
-    cp.n_batch = is_decision ? static_cast<uint32_t>(std::min<int>(nCtx, 8192)) : 512;
-    cp.n_ubatch = is_decision ? static_cast<uint32_t>(std::min<int>(nCtx, 8192)) : 512;
+    cp.n_batch = is_decision ? static_cast<uint32_t>(nCtx) : 512;
+    cp.n_ubatch = is_decision ? static_cast<uint32_t>(nCtx) : 512;
+    cp.n_outputs_max = is_decision ? 1 : 0;
     cp.n_seq_max = 1;
     cp.n_threads = nThreads;
     cp.n_threads_batch = nThreads;
@@ -1014,7 +1015,6 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeDecide(
         return nullptr;
     }
     const int nCtx = static_cast<int>(llama_n_ctx(s->ctx));
-    const int nBatch = s->n_batch;
 
     std::vector<DecisionQuestion> questions;
     common_json state;
@@ -1054,7 +1054,7 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeDecide(
             return nullptr;
         }
         tokens = common_tokenize(s->vocab, prompt, false, true);
-        const size_t limit = static_cast<size_t>(nCtx < nBatch ? nCtx : nBatch);
+        const size_t limit = static_cast<size_t>(nCtx);
         if (tokens.size() > limit) {
             const std::string msg = "decision prompt is " + std::to_string(tokens.size()) +
                                     " tokens, limit is " + std::to_string(limit);
@@ -1068,7 +1068,10 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeDecide(
 
         llama_memory_clear(mem, true);
         s->cached.clear();
+        const auto decodeStart = std::chrono::steady_clock::now();
         const int rc = decodeDecisionTokens(s->ctx, tokens);
+        const double prefillMs =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - decodeStart).count();
         if (rc != 0) {
             llama_memory_clear(mem, true);
             env->ThrowNew(env->FindClass("java/lang/RuntimeException"),
@@ -1109,6 +1112,8 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeDecide(
         for (size_t i = 0; i < n; i++) probs[i] /= sum;
 
         common_json ans = common_json::object();
+        ans["promptTokens"] = tokens.size();
+        ans["prefillMs"] = round5(prefillMs);
         if (q.is_noul) {
             ans["type"] = "noul";
             double pTrue = 0.0;

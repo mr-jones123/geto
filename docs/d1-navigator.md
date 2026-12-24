@@ -55,8 +55,9 @@ One `choice` question, `next`:
 - `criteria`: the option keys and descriptions from the serializer.
 
 Answer JSON from the JNI: `{"next": {"type": "choice", "choice": "tap:3",
-"confidence": 0.62, "probabilities": {"tap:3": 0.62, ...}}}`. For `noul`:
-`{"q": {"type": "noul", "noul": 0.93}}`.
+"confidence": 0.62, "probabilities": {"tap:3": 0.62, ...}, "promptTokens": 2503,
+"prefillMs": 16891.3}}`. For `noul`: `{"q": {"type": "noul", "noul": 0.93,
+"promptTokens": 12, "prefillMs": 1.5}}`.
 
 ## Native API
 
@@ -68,10 +69,10 @@ Answer JSON from the JNI: `{"next": {"type": "choice", "choice": "tap:3",
   `common_tokenize(vocab, prompt, false, true)`, one decode in one batch, scores each option
   as the max logit over its label token group, softmax with the model metadata
   temperatures (`choice.<bucket>`, `noul.2`), and returns the answers JSON.
-- Question types: `choice`, `noul`. Limits: 255 options, prompt tokens must fit
-  `n_ctx` and `n_batch`.
-- A decision model loads with `n_ctx 8192`, `n_batch 8192`, `n_ubatch 8192`; a prompt that
-  does not fit is an error, never a truncated prompt.
+- Question types: `choice`, `noul`. Limits: 255 options; prompt tokens must fit `n_ctx`.
+- A decision model loads with `n_batch` and `n_ubatch` equal to the caller's `n_ctx`
+  (`D1EvalTest` uses 16384), because one question is decoded in one batch; a prompt larger
+  than `n_ctx` is an error, never a truncated prompt.
 
 ## Eval
 
@@ -82,9 +83,10 @@ Each row: `episode`, `step`, `w`, `h`, `app`, `instruction`, `goal`, `action`
 starts from. The tree text only exists in the GCS TFRecords; the HF parquet mirrors drop
 it or keep boxes only.
 
-`D1EvalTest` (`am instrument -e model <gguf> -e devices CPU,HTP0 -e limit 100 -e goal 0`):
+`D1EvalTest` (`am instrument -e model <gguf> -e devices CPU,HTP0 -e limit 100 -e goal 0
+-e ctx 16384 -e threads 4 -e dump 0`):
 
-- one model load per device, then one `nativeDecide` per row
+- one model load per device at `n_ctx 16384`, then one `nativeDecide` per row
 - type accuracy: the chosen option's kind maps to the action type (`tap:` -> click,
   `hold:` -> long_press, `scroll:*` -> scroll, `back` -> navigate_back, `home` ->
   navigate_home, `wait` -> wait). `input_text` and `open_app` have no option, so they count

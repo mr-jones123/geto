@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -14,6 +15,8 @@ data class DecisionAnswer(
     val confidence: Double,
     val probabilities: Map<String, Double>,
     val noul: Double?,
+    val promptTokens: Int = 0,
+    val prefillMs: Double = 0.0,
 )
 
 /** The questions JSON nativeDecide takes and the answers JSON it returns. */
@@ -48,6 +51,8 @@ object Decision {
             k to (v.jsonPrimitive.doubleOrNull ?: 0.0)
         } ?: emptyMap()
         val noul = value["noul"]?.jsonPrimitive?.doubleOrNull
-        return DecisionAnswer(type, choice, confidence, probabilities, noul)
+        val promptTokens = value["promptTokens"]?.jsonPrimitive?.intOrNull ?: 0
+        val prefillMs = value["prefillMs"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+        return DecisionAnswer(type, choice, confidence, probabilities, noul, promptTokens, prefillMs)
     }
 }
