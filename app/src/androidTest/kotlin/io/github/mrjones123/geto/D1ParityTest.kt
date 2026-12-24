@@ -27,6 +27,7 @@ class D1ParityTest {
 
     @Test
     fun parityWithServer(): Unit = runBlocking {
+        Log.i("GetoD1", "PARITY_CASE parityWithServer")
         val arguments = InstrumentationRegistry.getArguments()
         val model = arguments.getString("model") ?: error("model argument is missing")
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -51,6 +52,7 @@ class D1ParityTest {
 
     @Test
     fun oversizedPromptFails(): Unit = runBlocking {
+        Log.i("GetoD1", "PARITY_CASE oversizedPromptFails")
         val arguments = InstrumentationRegistry.getArguments()
         val model = arguments.getString("model") ?: error("model argument is missing")
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -58,7 +60,7 @@ class D1ParityTest {
         val llm = NativeLlama(context.applicationInfo.nativeLibraryDir, 8192, 4)
         llm.load(model)
         try {
-            val huge = """{"app":"x","w":100,"h":100,"nodes":[],"pad":" """ + "lorem ipsum ".repeat(30000) + """"}"""
+            val huge = """{"app":"x","w":100,"h":100,"nodes":[],"pad":" """ + "lorem ipsum ".repeat(3000) + """"}"""
             val one = Decision.choice("next", "Which action?", listOf("a" to "tap a", "b" to "tap b"))
             try {
                 llm.decide(huge, one)
@@ -67,6 +69,31 @@ class D1ParityTest {
                 Log.i("GetoD1", "PARITY_OVERSIZED message=${e.message}")
                 assertTrue(e.message.orEmpty().contains("decision prompt is"))
             }
+        } finally {
+            llm.unload()
+        }
+    }
+
+    @Test
+    fun textModelIsRefused(): Unit = runBlocking {
+        Log.i("GetoD1", "PARITY_CASE textModelIsRefused")
+        val arguments = InstrumentationRegistry.getArguments()
+        val textModel = arguments.getString("textModel") ?: return@runBlocking
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val llm = NativeLlama(context.applicationInfo.nativeLibraryDir, 2048, 4)
+        llm.load(textModel)
+        try {
+            Log.i("GetoD1", "PARITY_TEXT_MODEL isDecision=${llm.isDecision()}")
+            assertTrue("a text model must not be a decision model", !llm.isDecision())
+            var refused = false
+            try {
+                llm.decide("{}", Decision.choice("next", "q", listOf("a" to "a", "b" to "b")))
+            } catch (e: IllegalStateException) {
+                refused = true
+                Log.i("GetoD1", "PARITY_TEXT_MODEL refused=${e.message}")
+            }
+            assertTrue("decide on a text model must throw IllegalStateException", refused)
         } finally {
             llm.unload()
         }
