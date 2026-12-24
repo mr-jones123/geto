@@ -27,7 +27,7 @@ import java.io.File
  * logs type accuracy, target hit rate, scroll accuracy, coverage and latency per device.
  *
  * adb shell am instrument -w -e model /path/d1-2B-Q4_K_M.gguf -e devices CPU,HTP0 -e limit 100 \
- *   -e goal 0 -e class io.github.mrjones123.geto.D1EvalTest \
+ *   -e offset 0 -e goal 0 -e class io.github.mrjones123.geto.D1EvalTest \
  *   io.github.mrjones123.geto.test/androidx.test.runner.AndroidJUnitRunner
  */
 @RunWith(AndroidJUnit4::class)
@@ -221,6 +221,7 @@ class D1EvalTest {
         val model = arguments.getString("model") ?: error("model argument is missing")
         val devices = (arguments.getString("devices") ?: "CPU").split(",").map { it.trim() }.filter { it.isNotEmpty() }
         val limit = arguments.getString("limit")?.toIntOrNull() ?: 100
+        val offset = arguments.getString("offset")?.toIntOrNull() ?: 0
         val useGoal = arguments.getString("goal") == "1"
         val dump = arguments.getString("dump") == "1"
         val threads = arguments.getString("threads")?.toIntOrNull() ?: 4
@@ -229,7 +230,7 @@ class D1EvalTest {
         val context = instrumentation.targetContext
         val libDir = context.applicationInfo.nativeLibraryDir
         val lines = instrumentation.context.assets.open("android_control_eval.jsonl").bufferedReader().use { it.readLines() }
-        val rows = lines.filter { it.isNotBlank() }.map { row(it) }.take(limit)
+        val rows = lines.filter { it.isNotBlank() }.map { row(it) }.drop(offset).take(limit)
         Log.i("GetoD1", "D1EVAL_START model=${model.substringAfterLast('/')} rows=${rows.size} goal=${if (useGoal) 1 else 0}")
         for (device in devices) {
             val llm = NativeLlama(libDir, contextTokens, threads)

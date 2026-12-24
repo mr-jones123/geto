@@ -81,16 +81,20 @@ Fixture: 100 rows from the AndroidControl test split (`splits.json`), written by
 Each row: `episode`, `step`, `w`, `h`, `app`, `instruction`, `goal`, `action`
 (`{"type","x","y","direction","text","app"}`) and `nodes` from the observation the action
 starts from. The tree text only exists in the GCS TFRecords; the HF parquet mirrors drop
-it or keep boxes only.
+it or keep boxes only. The 100 rows come from 25 test episodes with per-type quotas: click
+60, scroll 18, input_text 8, navigate_back 8, wait 4, open_app 2. The sampled stream has
+long_press in about 0.3% of actions and no navigate_home at all, so those two are not
+represented and their rows were reallocated. All 60 tap points fall inside a kept node's bounds.
 
-`D1EvalTest` (`am instrument -e model <gguf> -e devices CPU,HTP0 -e limit 100 -e goal 0
--e ctx 16384 -e threads 4 -e dump 0`):
+`D1EvalTest` (`am instrument -e model <gguf> -e devices CPU,HTP0 -e limit 100 -e offset 0
+-e goal 0 -e ctx 16384 -e threads 4 -e dump 0`): runs rows `offset` .. `offset+limit-1`.
 
 - one model load per device at `n_ctx 16384`, then one `nativeDecide` per row
 - type accuracy: the chosen option's kind maps to the action type (`tap:` -> click,
   `hold:` -> long_press, `scroll:*` -> scroll, `back` -> navigate_back, `home` ->
   navigate_home, `wait` -> wait). `input_text` and `open_app` have no option, so they count
-  as wrong on all rows and are excluded from the expressible subset
+  as wrong in `typeAcc` (all rows); `typeAccExpr` is the same score over the expressible
+  rows only
 - target hit rate for `click` and `long_press` rows: the chosen node's bounds contain the
   ground-truth `(x, y)`; a chosen non-tap option is a miss
 - scroll direction accuracy for `scroll` rows
