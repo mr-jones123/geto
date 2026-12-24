@@ -16,6 +16,7 @@ listed under **Artifacts**.
 | 2026-12-23 | sa1145737 | v1.2.0 | cooled A/B: CPU and HTP0 plain against draft (draft pinned to CPU) |
 | 2026-12-23 | sa1146150 | v1.2.0 | 12-task eval base (with token-id parse fix) and draft run (reservation ran out) |
 | 2026-12-24 | sa1147811 | v1.2.0 | CPU, HTP0, GPUOpenCL, Hybrid, plain and with the draft on the target device |
+| 2026-12-24 | sa1148160 | v1.2.0 | benchmark workflow: Nanbeige PerfTest CPU/HTP0/GPUOpenCL plain and spec, d1-2B D1EvalTest HTP0, thermals/memory/battery sampled |
 | 2026-12-24 | sa1148160 | v1.2.0 | d1-2B decision navigator: AndroidControl tree choice eval on CPU and HTP0 |
 
 Every phone is a QDC Snapdragon unit: SM8975 (Snapdragon 8 Elite Gen 6 Pro), Android 17
@@ -60,6 +61,10 @@ fixture per task, grades the end state, and logs one `GetoEval` line per task. A
 `model`, `modelName`, `runs`, `maxTokens`, `thinking`, `only`, `draft`, and since 2026-12-24
 `device` (empty or `CPU` is CPU; any other value sets `gpuLayers = 99` and pins that ggml
 device).
+
+`tools/bench.py` (host) runs one of those classes and samples the device every ~2-4 s while
+it runs: thermal zones, battery (capacity, voltage, current, charge counter) and the app's
+RSS/HWM; `bench.py report DIR` writes the four-axis report (section 6).
 
 Protocols:
 
@@ -363,6 +368,53 @@ Units, llama.cpp versions and run protocols all changed between columns, so the 
 the HTP0 decode advantage is not attributable to one cause. The CPU side did drop 15%
 between v0.8.0 and v1.2.0 and stayed there on two different units (11.1-11.8).
 
+### 6. Benchmark workflow on SM8850 (sa1148160, 2026-12-24)
+
+A second QDC unit: SM8850 (Snapdragon 8 Elite Gen 5, board "canoe"), Android 16, 8 cores,
+23.7 GB RAM, Adreno 840 (OpenCL 3.0). The unit had been left by the d1-2B decision-model
+session (`docs/d1-navigator.md`); the leftover request dumps in the app's files dir were
+deleted before measuring. Workloads: `PerfTest` on Nanbeige4.3-3B (128 tokens, 6 threads,
+ctx 4096, plain and with the DFlash2 draft) and `D1EvalTest` on d1-2B-Q4_K_M (100
+AndroidControl rows, HTP0). `tools/bench.py` runs the workload through `am instrument` and
+samples the thermal zones, the battery and the app process memory while it runs, then
+aggregates the run JSONs into `report.md` (artifacts:
+`docs/research/2026-12-24-bench-sm8850/`). One run per cell, 40 s cooldown between cells.
+
+| Run | Quality | Speed | Memory (peak RSS / HWM) | Thermal peak |
+| --- | --- | --- | --- | --- |
+| Nanbeige CPU plain | - | 9.27 tok/s, TTFT 636 ms, total 14.3 s, load 1.3 s | 3254 / 3255 MB | cpu 100.4 C, modem 91.1 C |
+| Nanbeige HTP0 plain | - | 13.81 tok/s, TTFT 137 ms, total 9.3 s, load 1.5 s | 397 / 791 MB | npu 72.9 C, cpu 66.3 C |
+| Nanbeige GPUOpenCL plain | - | 12.87 tok/s, TTFT 1729 ms, total 11.6 s, load 21.4 s | 790 / 1146 MB | cpu 99.3 C, modem 83.0 C, gpu 76.8 C |
+| Nanbeige CPU + DFlash2 | - | 12.83 tok/s, TTFT 641 ms, total 10.5 s | 4266 / 4271 MB | cpu 104.2 C, modem 94.2 C |
+| Nanbeige HTP0 + DFlash2 (draft on HTP0) | - | 7.91 tok/s, TTFT 179 ms, total 16.2 s, 26/297 accepted | 791 / 791 MB | npu 96.1 C, cpu 79.9 C |
+| d1-2B HTP0, 100 rows | typeAcc 0.690, typeAccExpr 0.767, hit 0.533, scroll 0.389 | 1357 ms/decision, prefill 1343 ms, 6462 prompt tokens | 396 / 593 MB | npu 105.4 C, cpu 102.4 C, modem 91.9 C |
+
+What it shows:
+
+- Same order as the SM8975 unit: HTP0 plain first (13.81 tok/s, 9.3 s total), GPUOpenCL
+  second (12.87), CPU third (9.27). HTP0 keeps its TTFT advantage (137 ms against 636 ms).
+  All three are slower than the 24 Dec SM8975 unit (20.40 / 14.63 / 11.82); the chips and
+  the builds differ, so this is a per-unit observation, not a chip ranking.
+- DFlash2 on CPU is +38% decode here (9.27 -> 12.83); on HTP0 it again collapses (26 of 297
+  accepted, 8.8%) and loses (7.91 tok/s). The 9% acceptance is not an SM8975 quirk.
+- Memory separates the backends: CPU holds the 2.8 GB of weights in the process (3.25 GB
+  RSS), HTP0 keeps them off-process on the DSP (397 MB RSS, 791 MB HWM), GPUOpenCL sits in
+  between (790 MB RSS, 1.15 GB HWM). CPU + draft adds about 1 GB (4.27 GB RSS). MemAvailable
+  never dropped below 18.8 GB of 23.7 GB.
+- GPUOpenCL compiled its kernels from scratch on this unit too (21.4 s load) but did not
+  crash: the cold-cache segfault seen on SM8975 is in the Adreno 850 driver (E17.52.10.04),
+  and this unit's GPU is an Adreno 840.
+- Thermals: a 14 s CPU generation takes the CPU zones from ~31 to 100 C; GPUOpenCL also
+  heats the CPU (99 C); HTP0 heats the NPU (73 C) and leaves the CPU at 66 C. The 145 s
+  d1-2B HTP0 eval pushed NPU zones to 105 C and CPU to 102 C (start 35 C, still 51 C three
+  minutes later). No 512-token thermal run was repeated on this unit.
+- Battery and energy: the QDC unit's battery telemetry does not reflect the workload.
+  Capacity stays 100%, `current_now` stays 2 to 14 mA (0.02 to 0.05 W in the harness) in
+  every run, and `charge_counter` never moves, against hundreds of mA a real phone draws.
+  The harness records and integrates the axis, but these are idle-level samples, not energy.
+- The d1-2B quality numbers match the SM8975 run (typeAcc 0.690, hit 0.533, scroll 0.389)
+  and the latency is slightly lower (1357 ms per decision against 1470 ms).
+
 ## Crashes and slowness: causes
 
 ### Adreno 850 crashes compiling its OpenCL kernels on a cold cache
@@ -523,6 +575,7 @@ logs hold no per-round TTFT or token counts.
 | `2026-12-23-tool-eval-native/` | raw `GetoEval` JSONL for the native-parser first-call run |
 | `2026-12-23-tool-eval-loop/` | raw `GetoEval` JSONL for the Agent-loop run |
 | `2026-12-24-adreno-gpu/` | `summary.txt` (24 Dec runs), `crash-gpuopencl-cold-cache.txt`, `crash-hybrid-plain.txt` |
+| `2026-12-24-bench-sm8850/` | `tools/bench.py` run JSONs and `report.md` from sa1148160 |
 
 Not in the repo: the 23 Dec DFlash2 and eval logs (`/Users/xy/geto-npu/results/`,
 `/Users/xy/geto-npu/eval/`) and the 24 Dec full logcat files

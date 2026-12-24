@@ -1,0 +1,99 @@
+{
+  "label": "spec-cpu",
+  "class": "io.github.mrjones123.geto.PerfTest",
+  "model": "/data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Q4_K_M.gguf",
+  "args": [
+    "devices=CPU",
+    "threads=6",
+    "ctx=4096",
+    "maxTokens=128",
+    "runs=1",
+    "draft=/data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf"
+  ],
+  "started": "2026-12-24T17:42:39",
+  "duration_s": 14.9,
+  "exit_code": 0,
+  "device_info": {
+    "props": [
+      "SM8850",
+      "16",
+      "MemTotal:       23760480 kB"
+    ]
+  },
+  "quality": {},
+  "speed": {
+    "perf": {
+      "model": "Nanbeige4.3-3B-Q4_K_M.gguf",
+      "run": 0,
+      "loadMs": 1616,
+      "device": "CPU",
+      "tokens": 128,
+      "ttftMs": 641.0,
+      "decodeTps": 12.83,
+      "totalMs": 10542.8,
+      "reply": 0
+    }
+  },
+  "memory": {
+    "peak_rss_mb": 4265.8,
+    "peak_hwm_mb": 4271.0,
+    "min_mem_available_mb": 19165.8
+  },
+  "battery": {
+    "capacity_start": 100.0,
+    "capacity_end": 100.0,
+    "voltage_mean_v": 8.39,
+    "current_mean_ma": 5.5,
+    "current_max_ma": 8.0,
+    "power_mean_w": 0.05,
+    "energy_j": 0.53,
+    "energy_mwh": 0.15,
+    "charge_delta_mah": 0.0
+  },
+  "thermal": {
+    "cpu": {
+      "start": 34.7,
+      "peak": 104.2,
+      "peak_zone": "cpu-0-4-1",
+      "end": 104.2
+    },
+    "modem": {
+      "start": 34.7,
+      "peak": 94.2,
+      "peak_zone": "qmx-1-0",
+      "end": 94.2
+    },
+    "npu": {
+      "start": 34.3,
+      "peak": 66.0,
+      "peak_zone": "nsphmx-3",
+      "end": 66.0
+    },
+    "gpu": {
+      "start": 34.7,
+      "peak": 68.7,
+      "peak_zone": "gpuss-7",
+      "end": 68.7
+    },
+    "ddr": {
+      "start": 34.7,
+      "peak": 69.1,
+      "peak_zone": "ddr",
+      "end": 69.1
+    },
+    "other": {
+      "start": 34.5,
+      "peak": 73.6,
+      "peak_zone": "video",
+      "end": 73.6
+    },
+    "sys": {
+      "start": 34.3,
+      "peak": 57.0,
+      "peak_zone": "sys-therm-5",
+      "end": 57.0
+    }
+  },
+  "samples": 4,
+  "instrument_tail": "io.github.mrjones123.geto.PerfTest:.\n\nTime: 12.342\n\nOK (1 test)"
+}

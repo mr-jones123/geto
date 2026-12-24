@@ -1,0 +1,98 @@
+{
+  "label": "base-cpu",
+  "class": "io.github.mrjones123.geto.PerfTest",
+  "model": "/data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Q4_K_M.gguf",
+  "args": [
+    "devices=CPU",
+    "threads=6",
+    "ctx=4096",
+    "maxTokens=128",
+    "runs=1"
+  ],
+  "started": "2026-12-24T17:38:45",
+  "duration_s": 19.9,
+  "exit_code": 0,
+  "device_info": {
+    "props": [
+      "SM8850",
+      "16",
+      "MemTotal:       23760480 kB"
+    ]
+  },
+  "quality": {},
+  "speed": {
+    "perf": {
+      "model": "Nanbeige4.3-3B-Q4_K_M.gguf",
+      "run": 0,
+      "loadMs": 1273,
+      "device": "CPU",
+      "tokens": 128,
+      "ttftMs": 635.5,
+      "decodeTps": 9.27,
+      "totalMs": 14333.8,
+      "reply": 0
+    }
+  },
+  "memory": {
+    "peak_rss_mb": 3254.1,
+    "peak_hwm_mb": 3254.5,
+    "min_mem_available_mb": 19164.1
+  },
+  "battery": {
+    "capacity_start": 100.0,
+    "capacity_end": 100.0,
+    "voltage_mean_v": 8.4,
+    "current_mean_ma": 4.2,
+    "current_max_ma": 6.0,
+    "power_mean_w": 0.04,
+    "energy_j": 0.6,
+    "energy_mwh": 0.17,
+    "charge_delta_mah": 0.0
+  },
+  "thermal": {
+    "cpu": {
+      "start": 30.5,
+      "peak": 100.4,
+      "peak_zone": "cpu-0-4-1",
+      "end": 85.7
+    },
+    "modem": {
+      "start": 30.8,
+      "peak": 91.1,
+      "peak_zone": "qmx-1-1",
+      "end": 91.1
+    },
+    "npu": {
+      "start": 30.8,
+      "peak": 65.2,
+      "peak_zone": "nsphmx-3",
+      "end": 65.2
+    },
+    "gpu": {
+      "start": 30.8,
+      "peak": 66.0,
+      "peak_zone": "gpuss-7",
+      "end": 66.0
+    },
+    "ddr": {
+      "start": 30.5,
+      "peak": 67.2,
+      "peak_zone": "ddr",
+      "end": 67.2
+    },
+    "other": {
+      "start": 29.8,
+      "peak": 70.9,
+      "peak_zone": "video",
+      "end": 70.9
+    },
+    "sys": {
+      "start": 29.8,
+      "peak": 55.0,
+      "peak_zone": "sys-therm-5",
+      "end": 55.0
+    }
+  },
+  "samples": 5,
+  "instrument_tail": "io.github.mrjones123.geto.PerfTest:.\n\nTime: 15.678\n\nOK (1 test)"
+}

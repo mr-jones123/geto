@@ -8,3 +8,5 @@ local.properties
 app/.cxx/
 .loki/graph.json
 .loki/symbols.json
+__pycache__/
+*.pyc

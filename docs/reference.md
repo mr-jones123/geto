@@ -271,6 +271,22 @@ approve = { true })`, a fresh `DirectoryProject` seed per task, a recording `She
 `run_command`, and logs `GetoEval` `EVAL model=... run=... task=... pass=0|1 calls=... ms=...
 callsList=[...] reply=<300 chars>`.
 
+`tools/bench.py` (host Python, stdlib) wraps an instrumented workload and samples the device
+while it runs:
+
+```sh
+python3 tools/bench.py run --label NAME --class PerfTest --model <device gguf> --out DIR \
+  [--arg key=value ...] [--interval 2] [--port 5038]
+python3 tools/bench.py report DIR
+```
+
+`run` writes `DIR/NAME.json` with model quality (eval pass count or D1 accuracy), speed,
+memory (app VmHWM and VmRSS, MemAvailable), battery/energy and thermal zone peaks; `report`
+writes `DIR/report.md` with those four sections and a combined table. Thermal zones are
+grouped into cpu, npu, gpu, ddr, modem, sys; trip-point and non-temperature zones are
+skipped. On QDC units the battery telemetry stays at idle level (a few mA), so the energy
+axis is recorded but not meaningful there (`docs/research/README.md`, section 6).
+
 ## Phone facts and QDC access
 
 - QDC unit SM8975 = Snapdragon 8 Elite Gen 6 Pro, Hexagon arch v85, Android 17 / API 37,

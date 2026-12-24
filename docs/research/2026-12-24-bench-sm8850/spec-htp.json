@@ -1,0 +1,109 @@
+{
+  "label": "spec-htp",
+  "class": "io.github.mrjones123.geto.PerfTest",
+  "model": "/data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Q4_K_M.gguf",
+  "args": [
+    "devices=HTP0",
+    "threads=6",
+    "ctx=4096",
+    "maxTokens=128",
+    "runs=1",
+    "draft=/data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf"
+  ],
+  "started": "2026-12-24T17:43:44",
+  "duration_s": 26.1,
+  "exit_code": 0,
+  "device_info": {
+    "props": [
+      "SM8850",
+      "16",
+      "MemTotal:       23760480 kB"
+    ]
+  },
+  "quality": {},
+  "speed": {
+    "spec": {
+      "tokens": 128,
+      "drafted": 297,
+      "accepted": 26,
+      "steps": 100,
+      "draft": 2585,
+      "verify": 13132,
+      "process": 38,
+      "accept": 203
+    },
+    "perf": {
+      "model": "Nanbeige4.3-3B-Q4_K_M.gguf",
+      "run": 0,
+      "loadMs": 1824,
+      "device": "HTP0",
+      "tokens": 128,
+      "ttftMs": 179.2,
+      "decodeTps": 7.91,
+      "totalMs": 16230.3,
+      "reply": 0
+    }
+  },
+  "memory": {
+    "peak_rss_mb": 791.4,
+    "peak_hwm_mb": 791.4,
+    "min_mem_available_mb": 19740.9
+  },
+  "battery": {
+    "capacity_start": 100.0,
+    "capacity_end": 100.0,
+    "voltage_mean_v": 8.41,
+    "current_mean_ma": 3.6,
+    "current_max_ma": 5.0,
+    "power_mean_w": 0.03,
+    "energy_j": 0.66,
+    "energy_mwh": 0.18,
+    "charge_delta_mah": 0.0
+  },
+  "thermal": {
+    "cpu": {
+      "start": 35.2,
+      "peak": 79.9,
+      "peak_zone": "cpu-1-0-1",
+      "end": 51.2
+    },
+    "modem": {
+      "start": 35.6,
+      "peak": 69.0,
+      "peak_zone": "mdmss-2",
+      "end": 48.8
+    },
+    "npu": {
+      "start": 35.5,
+      "peak": 96.1,
+      "peak_zone": "nsphvx-2",
+      "end": 51.7
+    },
+    "gpu": {
+      "start": 35.9,
+      "peak": 57.9,
+      "peak_zone": "gpuss-0",
+      "end": 49.4
+    },
+    "ddr": {
+      "start": 35.9,
+      "peak": 57.5,
+      "peak_zone": "ddr",
+      "end": 48.6
+    },
+    "other": {
+      "start": 58.7,
+      "peak": 58.8,
+      "peak_zone": "pmih010x_lite_tz",
+      "end": 51.4
+    },
+    "sys": {
+      "start": 35.4,
+      "peak": 47.9,
+      "peak_zone": "sys-therm-5",
+      "end": 46.9
+    }
+  },
+  "samples": 5,
+  "instrument_tail": "io.github.mrjones123.geto.PerfTest:.\n\nTime: 18.136\n\nOK (1 test)"
+}

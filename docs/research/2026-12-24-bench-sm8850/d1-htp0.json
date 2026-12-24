@@ -1,0 +1,112 @@
+{
+  "label": "d1-htp0",
+  "class": "io.github.mrjones123.geto.D1EvalTest",
+  "model": "/data/data/io.github.mrjones123.geto/files/models/d1-2B-Q4_K_M.gguf",
+  "args": [
+    "devices=HTP0",
+    "limit=100",
+    "ctx=16384",
+    "threads=4"
+  ],
+  "started": "2026-12-24T17:45:01",
+  "duration_s": 145.9,
+  "exit_code": 0,
+  "device_info": {
+    "props": [
+      "SM8850",
+      "16",
+      "MemTotal:       23760480 kB"
+    ]
+  },
+  "quality": {
+    "d1": {
+      "device": "HTP0",
+      "n": 100,
+      "errors": 0,
+      "typeAcc": 0.69,
+      "typeAccExpr": 0.767,
+      "hit": 0.533,
+      "taps": 60,
+      "scroll": 0.389,
+      "scrolls": 18,
+      "coverage": 0.9,
+      "promptTokens": 6462.4,
+      "prefillMs": 1342.5,
+      "prefillTps": 4813.6,
+      "msPer": 1357.4,
+      "loadMs": 936,
+      "goal": 0
+    }
+  },
+  "speed": {
+    "d1": {
+      "msPer": 1357.4,
+      "prefillMs": 1342.5,
+      "prefillTps": 4813.6,
+      "promptTokens": 6462.4,
+      "loadMs": 936
+    }
+  },
+  "memory": {
+    "peak_rss_mb": 396.3,
+    "peak_hwm_mb": 593.3,
+    "min_mem_available_mb": 19747.5
+  },
+  "battery": {
+    "capacity_start": 100.0,
+    "capacity_end": 100.0,
+    "voltage_mean_v": 8.41,
+    "current_mean_ma": 5.2,
+    "current_max_ma": 14.0,
+    "power_mean_w": 0.04,
+    "energy_j": 6.42,
+    "energy_mwh": 1.78,
+    "charge_delta_mah": 0.0
+  },
+  "thermal": {
+    "cpu": {
+      "start": 35.2,
+      "peak": 102.4,
+      "peak_zone": "cpu-1-1-1",
+      "end": 74.8
+    },
+    "modem": {
+      "start": 36.3,
+      "peak": 91.9,
+      "peak_zone": "qmx-1-0",
+      "end": 78.7
+    },
+    "npu": {
+      "start": 36.3,
+      "peak": 105.4,
+      "peak_zone": "nsphmx-1",
+      "end": 74.1
+    },
+    "gpu": {
+      "start": 36.3,
+      "peak": 74.1,
+      "peak_zone": "gpuss-9",
+      "end": 67.9
+    },
+    "ddr": {
+      "start": 35.9,
+      "peak": 74.5,
+      "peak_zone": "ddr",
+      "end": 67.2
+    },
+    "other": {
+      "start": 35.2,
+      "peak": 76.8,
+      "peak_zone": "camera-1",
+      "end": 67.1
+    },
+    "sys": {
+      "start": 35.6,
+      "peak": 67.5,
+      "peak_zone": "sys-therm-5",
+      "end": 65.3
+    }
+  },
+  "samples": 23,
+  "instrument_tail": "io.github.mrjones123.geto.D1EvalTest:.\n\nTime: 138.552\n\nOK (1 test)"
+}

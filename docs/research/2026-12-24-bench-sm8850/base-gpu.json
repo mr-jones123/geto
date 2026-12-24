@@ -1,0 +1,98 @@
+{
+  "label": "base-gpu",
+  "class": "io.github.mrjones123.geto.PerfTest",
+  "model": "/data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Q4_K_M.gguf",
+  "args": [
+    "devices=GPUOpenCL",
+    "threads=6",
+    "ctx=4096",
+    "maxTokens=128",
+    "runs=1"
+  ],
+  "started": "2026-12-24T17:41:01",
+  "duration_s": 40.3,
+  "exit_code": 0,
+  "device_info": {
+    "props": [
+      "SM8850",
+      "16",
+      "MemTotal:       23760480 kB"
+    ]
+  },
+  "quality": {},
+  "speed": {
+    "perf": {
+      "model": "Nanbeige4.3-3B-Q4_K_M.gguf",
+      "run": 0,
+      "loadMs": 21438,
+      "device": "GPUOpenCL",
+      "tokens": 128,
+      "ttftMs": 1729.0,
+      "decodeTps": 12.87,
+      "totalMs": 11598.0,
+      "reply": 0
+    }
+  },
+  "memory": {
+    "peak_rss_mb": 789.9,
+    "peak_hwm_mb": 1145.6,
+    "min_mem_available_mb": 19149.4
+  },
+  "battery": {
+    "capacity_start": 100.0,
+    "capacity_end": 100.0,
+    "voltage_mean_v": 8.41,
+    "current_mean_ma": 2.0,
+    "current_max_ma": 6.0,
+    "power_mean_w": 0.02,
+    "energy_j": 0.66,
+    "energy_mwh": 0.18,
+    "charge_delta_mah": 0.0
+  },
+  "thermal": {
+    "cpu": {
+      "start": 32.5,
+      "peak": 99.3,
+      "peak_zone": "cpu-1-0-1",
+      "end": 55.4
+    },
+    "modem": {
+      "start": 33.6,
+      "peak": 83.0,
+      "peak_zone": "qmx-1-0",
+      "end": 59.8
+    },
+    "npu": {
+      "start": 33.2,
+      "peak": 57.5,
+      "peak_zone": "nsphmx-3",
+      "end": 50.5
+    },
+    "gpu": {
+      "start": 32.8,
+      "peak": 76.8,
+      "peak_zone": "gpuss-4",
+      "end": 51.3
+    },
+    "ddr": {
+      "start": 33.2,
+      "peak": 71.0,
+      "peak_zone": "ddr",
+      "end": 50.5
+    },
+    "other": {
+      "start": 61.2,
+      "peak": 61.2,
+      "peak_zone": "pmih010x_lite_tz",
+      "end": 53.1
+    },
+    "sys": {
+      "start": 32.7,
+      "peak": 51.5,
+      "peak_zone": "sys-therm-5",
+      "end": 48.7
+    }
+  },
+  "samples": 7,
+  "instrument_tail": "io.github.mrjones123.geto.PerfTest:.\n\nTime: 33.126\n\nOK (1 test)"
+}

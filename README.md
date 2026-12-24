@@ -98,6 +98,8 @@ $ADBQ shell 'am instrument -w -e class io.github.mrjones123.geto.EvalTest \
 $ADBQ logcat -d -s GetoEval
 ```
 
+The four-axis benchmark (model quality, speed and memory, battery and energy, thermal behaviour) is `tools/bench.py`; arguments are in `docs/reference.md` and the measured runs are in `docs/research/README.md`.
+
 QDC access is an SSH tunnel to the unit's adb port (`ssh -i <key> -L 127.0.0.1:5038:<host>:5037 -N sshtunnel@ssh.qdc.qualcomm.com`); device models live in `/data/data/io.github.mrjones123.geto/files/models/`, and the device's own Hugging Face download comes back as a 504 through the QDC egress, so push models over `adb push` from the Mac.
 
 ## Docs
