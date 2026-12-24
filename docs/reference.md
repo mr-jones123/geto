@@ -24,7 +24,7 @@ Every option, argument, limit and file. The briefing is in `README.md`; the shap
 
 ```sh
 export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
-./gradlew :app:testDebugUnitTest          # 90 tests
+./gradlew :app:testDebugUnitTest          # 112 tests
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 

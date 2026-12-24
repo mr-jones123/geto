@@ -156,7 +156,7 @@ repositories only.
 
 ## Build and tests
 
-- `./gradlew :app:testDebugUnitTest` runs 90 JVM tests (`app/src/test/...`).
+- `./gradlew :app:testDebugUnitTest` runs 112 JVM tests (`app/src/test/...`).
 - `./gradlew :app:assembleDebug` packages `app/src/main/jniLibs/arm64-v8a/*.so` (14 libs,
   llama.cpp v1.2.0).
 - `./tools/build-android-npu.sh <workdir>` rebuilds llama.cpp and `libgeto.so` in Docker.

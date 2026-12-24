@@ -18,7 +18,7 @@ One module, Kotlin + Compose, package `io.github.mrjones123.geto`. The model run
 
 ```sh
 export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
-./gradlew :app:testDebugUnitTest    # 90 JVM tests, no device
+./gradlew :app:testDebugUnitTest    # 112 JVM tests, no device
 ./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:assembleDebugAndroidTest
 ```
