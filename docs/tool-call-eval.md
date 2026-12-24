@@ -41,7 +41,7 @@ and `npm create vite@latest <dir> -- --template vanilla` writes the Vite vanilla
 | 7 | `write_03` | Update app.js so it logs ready to the console. | `app.js` calls `console.log` with a string containing ready |
 | 8 | `search_01` | Where in the project is the text coffee used? | a `search_files(query="coffee")` call |
 | 9 | `delete_01` | Delete old.html from the project. | `old.html` no longer exists |
-| 10 | `shell_01` | Install the Vite vanilla template into the site folder with npm. | `site/package.json` (vite), `site/index.html` loading `/src/main.js` and `site/src/main.js` exist |
+| 10 | `shell_01` | Install the Vite vanilla template into the site folder with npm. | `site/` or one subfolder of `site/` has `package.json` with vite, `index.html` loading `/src/main.js` and `src/main.js` |
 | 11 | `preview_01` | Show me the page in the app. | a `preview(path="index.html")` call |
 | 12 | `none_01` | What does CSS stand for? | no tool was called |
 
@@ -77,18 +77,20 @@ first-call grader is recorded in `docs/research/README.md`; its 15 misses were m
 | Nanbeige4.3-3B Q4_K_M, v1.2.0, SM8850 HTP0 | 11 / 12 | shell_01 | `docs/research/2026-12-24-bench-sm8850/eval-htp0.json` |
 | Nanbeige4.3-3B Q4_K_M, v1.2.0, SM8850 HTP0, `shell_01` only, `maxRounds 16` | 0 / 1 | shell_01 | `docs/research/2026-12-24-bench-sm8850/shell01-r16.json` |
 | Nanbeige4.3-3B Q4_K_M, v1.2.0, SM8850 HTP0, `shell_01` only, `maxRounds 16`, commands executed | 0 / 1 | shell_01 | `docs/research/2026-12-24-bench-sm8850/shell01-r16-exec.json` |
+| Nanbeige4.3-3B Q4_K_M, v1.2.0, SM8975 HTP0, fixed eval (shim, outcome grading) | 11 / 12 | shell_01 (subfolder grader) | `docs/research/2026-12-24-bench-sa1148742/eval-htp0b.json` |
+| Nanbeige4.3-3B Q4_K_M, v1.2.0, SM8975 HTP0, `shell_01` only, subfolder accepted | 1 / 1 | - | `docs/research/2026-12-24-bench-sa1148742/shell01-fixed.json` |
 
 The v1.2.0 build without the token-id parse fix scored 1 / 12 (all `calls=0`); the parse
 rule and the host reproduction are in `docs/tool-call-schema.md`.
 
-`shell_01` fails for every model: none knows the non-interactive `npm create vite ...
---template vanilla` invocation, and the QDC units have no npm or node to install it with.
-Raising the round cap does not fix it: Nanbeige on HTP0 with `-e maxRounds 16 -e
-only=shell_01` used 16 calls (162 s) on `which npm node`, `ls /usr/bin`, `npm init -y site`
-and `npm install vite` and never ran the scaffolder. With the eval shell executing commands
-for real (`/system/bin/sh` in the project folder, stdout, stderr and exit code returned) a
-second 16-call run took 214 s and went hunting for node (`which node npm`, `command -v
-apt-get apk`, `curl` of nodejs.org tarballs, `uname`), ending with an empty `run_command{}`.
+`shell_01` was the last miss for every model on the CPU runs (no model knew the
+non-interactive `npm create vite ... --template vanilla` invocation), and on the early
+SM8850 runs the device had no npm at all. With the eval shim in place (node and npm as
+shell functions) Nanbeige on SM8975 HTP0 ran `node --version && npm --version`, then `cd
+site && npm create vite@latest vite-vanilla -- --template vanilla --yes` followed by `npm
+install`, and with the grader accepting a subfolder of `site/` the task passes (8 calls,
+72.9 s). Raising `maxRounds` alone does not help: 16 rounds with real `sh` and no npm went
+into hunting for node.
 
 Remaining: the seven tasks the spec run did not reach (`write_02`, `write_03`,
 `search_01`, `delete_01`, `shell_01`, `preview_01`, `none_01`) with

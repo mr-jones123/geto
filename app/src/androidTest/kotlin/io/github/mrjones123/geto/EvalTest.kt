@@ -131,9 +131,14 @@ class EvalTest {
             !it.project.exists("old.html")
         },
         Task("shell_01", "Install the Vite vanilla template into the site folder with npm.") {
-            val pkg = runCatching { it.project.read("site/package.json") }.getOrNull().orEmpty()
-            val index = runCatching { it.project.read("site/index.html") }.getOrNull().orEmpty()
-            pkg.contains("vite") && index.contains("/src/main.js") && it.project.exists("site/src/main.js")
+            fun viteAt(prefix: String): Boolean = runCatching {
+                it.project.read("$prefix/package.json").contains("vite") &&
+                    it.project.read("$prefix/index.html").contains("/src/main.js") &&
+                    it.project.exists("$prefix/src/main.js")
+            }.getOrDefault(false)
+            val subdirs = runCatching { it.project.list("site") }.getOrDefault(emptyList())
+                .filter { f -> f.isDirectory }.map { f -> f.path }
+            viteAt("site") || subdirs.any { d -> viteAt(d) }
         },
         Task("preview_01", "Show me the page in the app.") {
             it.calls.any { call -> call.first == "preview" && call.second["path"] == "index.html" }

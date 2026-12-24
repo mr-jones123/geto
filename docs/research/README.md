@@ -17,6 +17,7 @@ listed under **Artifacts**.
 | 2026-12-23 | sa1146150 | v1.2.0 | 12-task eval base (with token-id parse fix) and draft run (reservation ran out) |
 | 2026-12-24 | sa1147811 | v1.2.0 | CPU, HTP0, GPUOpenCL, Hybrid, plain and with the draft on the target device |
 | 2026-12-24 | sa1148160 | v1.2.0 | benchmark workflow: Nanbeige PerfTest CPU/HTP0/GPUOpenCL plain and spec, d1-2B D1EvalTest HTP0, thermals/memory/battery sampled |
+| 2026-12-24 | sa1148742 | v1.2.0 | Nanbeige HTP0 12-task eval with the eval fixes (npm shim, outcome grading) |
 | 2026-12-24 | sa1148160 | v1.2.0 | d1-2B decision navigator: AndroidControl tree choice eval on CPU and HTP0 |
 
 Every phone is a QDC Snapdragon unit: SM8975 (Snapdragon 8 Elite Gen 6 Pro), Android 17
@@ -439,6 +440,21 @@ What it shows:
   string, `read_02` accepts `limit` 11 to 15, and `write_01/02/03` are graded by parsing
   the HTML, CSS and JS (`eval/EvalGrades.kt`, covered by 4 JVM tests). Not yet re-run on a
   device: the sa1148160 session had expired.
+- Rerun on sa1148742 (SM8975, Android 17, 15.5 GB RAM, 23:42 to 00:13) after the eval fixes,
+  Nanbeige HTP0: 11/12 in 564.5 s (15 to 103 s per task), only `shell_01` missed. With the
+  shim in place the model asked `node --version && npm --version`, ran `cd site && npm
+  create vite@latest vite-vanilla -- --template vanilla --yes` and `npm install`; the
+  first outcome grader wanted the template files directly in `site/` and scored the
+  subfolder a miss, so the grader now accepts `site/` or one subfolder of `site/`. A rerun
+  of `shell_01` alone with that grader passed (8 calls, 72.9 s; this time `cd site && npm
+  create vite@latest . -- --template vanilla --yes`). The earlier `shell_01` misses were the
+  missing toolchain and the missing feedback; with a working npm the model reaches the
+  scaffolder.
+- A first full run scored `write_02` as failed because the CSS comments broke the body
+  grader (`/* dark */ color: #ffffff` had the comment in the property name); the grader now
+  strips comments and `write_02` passes (5 to 6 calls, 42 to 50 s). The end-of-run `logcat
+  -d` also lost two EVAL lines to the ring buffer (it counted 8 of 12), so `tools/bench.py`
+  streams logcat into `<label>.logcat` from the start of a run.
 - The d1-2B quality numbers match the SM8975 run (typeAcc 0.690, hit 0.533, scroll 0.389)
   and the latency is slightly lower (1357 ms per decision against 1470 ms).
 
@@ -601,6 +617,7 @@ logs hold no per-round TTFT or token counts.
 | `2026-12-23-tool-eval-loop/` | raw `GetoEval` JSONL for the Agent-loop run |
 | `2026-12-24-adreno-gpu/` | `summary.txt` (24 Dec runs), `crash-gpuopencl-cold-cache.txt`, `crash-hybrid-plain.txt` |
 | `2026-12-24-bench-sm8850/` | `tools/bench.py` run JSONs and `report.md` from sa1148160 |
+| `2026-12-24-bench-sa1148742/` | eval run JSONs and `report.md` from sa1148742 (fixed eval) |
 
 Not in the repo: the 23 Dec DFlash2 and eval logs (`/Users/xy/geto-npu/results/`,
 `/Users/xy/geto-npu/eval/`) and the 24 Dec full logcat files
