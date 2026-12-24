@@ -390,6 +390,7 @@ aggregates the run JSONs into `report.md` (artifacts:
 | d1-2B HTP0, 100 rows | typeAcc 0.690, typeAccExpr 0.767, hit 0.533, scroll 0.389 | 1357 ms/decision, prefill 1343 ms, 6462 prompt tokens | 396 / 593 MB | npu 105.4 C, cpu 102.4 C, modem 91.9 C |
 | Nanbeige HTP0, 12-task eval | 11/12 (`shell_01` fails) | 726 s total, 25 to 145 s per task | 396 / 792 MB | npu 105.4 C, cpu 88.8 C, modem 91.5 C |
 | Nanbeige HTP0, `shell_01` only, maxRounds 16 | 0/1 | 162 s, 16 calls | 790 / 790 MB | npu 105.8 C, cpu 86.8 C, modem 89.9 C |
+| Nanbeige HTP0, `shell_01` only, maxRounds 16, real sh feedback | 0/1 | 214 s, 16 calls | 395 / 791 MB | npu 106.2 C, cpu 86.1 C, modem 89.2 C |
 
 What it shows:
 
@@ -423,10 +424,15 @@ What it shows:
 - Raising the round cap does not fix `shell_01`. With `-e maxRounds 16 -e only=shell_01` on
   Nanbeige HTP0 the model used all 16 rounds (162 s) and never ran the scaffolder: it ran
   `which npm node`, `ls /usr/bin`, `echo hello`, `pwd`, `npm init -y site`, `cd site && npm
-  install vite` and `npm install vite --yes`, plus `ls` checks. `run_command` is recorded,
-  not executed (the fake shell returns `(recorded)`), so those probes give it no output to
-  correct against; the missing command is the `npm create vite ... --template vanilla`
-  invocation, as on the 8-round run.
+  install vite` and `npm install vite --yes`, plus `ls` checks. The eval's fake shell was
+  returning `(recorded)` with exit 0 for every command at that point (no real feedback).
+- The eval shell then executed commands for real (`/system/bin/sh` in the workdir, stdout,
+  stderr and exit code returned to the model) and the same run was repeated: 16 calls,
+  214 s, 0/1. With real feedback the model discovered there is no node or npm on the QDC
+  unit and spent the rounds hunting for it (`which node npm`, `ls /usr/bin`, `command -v
+  apt-get apk dnf`, `curl` of nodejs.org tarballs into `.node-install`, `uname`, and a
+  final `run_command{}` with no command). So `shell_01` stays failed on this device for a
+  second reason: the toolchain the task assumes is not there.
 - The d1-2B quality numbers match the SM8975 run (typeAcc 0.690, hit 0.533, scroll 0.389)
   and the latency is slightly lower (1357 ms per decision against 1470 ms).
 

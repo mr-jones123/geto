@@ -22,6 +22,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 /**
  * The 12 tasks from docs/tool-call-eval.md, each driven through the real Agent loop on a
@@ -31,6 +32,32 @@ import java.io.File
  *   -e class io.github.mrjones123.geto.EvalTest \
  *   io.github.mrjones123.geto.test/androidx.test.runner.AndroidJUnitRunner
  */
+/** Runs an eval `run_command` with `sh` in the project folder, the way Termux would run it. */
+private fun evalShell(command: String, workdir: String, timeoutSeconds: Int): ShellResult {
+    val dir = File(workdir)
+    if (!dir.isDirectory) return ShellResult("", "", null, "no such folder: $workdir")
+    return try {
+        val process = ProcessBuilder("/system/bin/sh", "-c", command).directory(dir).start()
+        val out = StringBuilder()
+        val err = StringBuilder()
+        val readOut = Thread { process.inputStream.bufferedReader().forEachLine { out.appendLine(it) } }
+        val readErr = Thread { process.errorStream.bufferedReader().forEachLine { err.appendLine(it) } }
+        readOut.start()
+        readErr.start()
+        if (!process.waitFor(timeoutSeconds.toLong(), TimeUnit.SECONDS)) {
+            process.destroyForcibly()
+            readOut.join(2000)
+            readErr.join(2000)
+            return ShellResult(out.toString().trimEnd(), err.toString().trimEnd(), 124, null)
+        }
+        readOut.join(2000)
+        readErr.join(2000)
+        ShellResult(out.toString().trimEnd(), err.toString().trimEnd(), process.exitValue(), null)
+    } catch (e: Exception) {
+        ShellResult("", "", null, e.message)
+    }
+}
+
 @RunWith(AndroidJUnit4::class)
 class EvalTest {
     private class RecordingShell : Shell {
@@ -39,7 +66,7 @@ class EvalTest {
         override fun permissionGranted(): Boolean = true
         override suspend fun run(command: String, workdir: String, timeoutSeconds: Int): ShellResult {
             commands += "$command|$workdir"
-            return ShellResult("(recorded)", "", 0, null)
+            return evalShell(command, workdir, timeoutSeconds)
         }
     }
 
