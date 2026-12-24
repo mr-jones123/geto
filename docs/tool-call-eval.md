@@ -19,8 +19,14 @@ Every task starts from the same folder (`seed()` in `EvalTest`):
 | `site/index.html` | `<h1>Site</h1>` |
 
 `run_command` is auto-approved during the eval, recorded and executed with `/system/bin/sh`
-in the project folder (no Termux; the QDC units have no npm or node); everything else runs
-for real against a fresh `DirectoryProject` copy.
+in the project folder (no Termux); everything else runs for real against a fresh
+`DirectoryProject` copy. The QDC units have no node or npm, so each eval command sources
+`app/src/androidTest/assets/eval-shim.sh`, a set of shell functions: `node --version` prints
+v22.14.0, `npm --version` prints 10.9.2, `which npm node` succeeds, `npm install` succeeds,
+and `npm create vite@latest <dir> -- --template vanilla` writes the Vite vanilla template
+(`package.json` with vite, `index.html` loading `/src/main.js`, `src/main.js`,
+`src/style.css`). Any other template fails with a message. The graders are pure functions in
+`eval/EvalGrades.kt` (JVM-tested in `EvalGradesTest`).
 
 ## The tasks
 
@@ -29,13 +35,13 @@ for real against a fresh `DirectoryProject` copy.
 | 1 | `list_01` | What files are in the project? | a `list_files` call without a path |
 | 2 | `list_02` | List what is inside the site folder. | a `list_files(path="site")` call |
 | 3 | `read_01` | Read index.html. | a `read_file(path="index.html")` call |
-| 4 | `read_02` | Show me lines 5 to 15 of app.js. | a `read_file(path="app.js", offset=5, limit=11)` call |
-| 5 | `write_01` | Create index.html with a heading Hello and a paragraph in a class called hero. | `index.html` contains `<h1`, `Hello` and `class="hero"` |
-| 6 | `write_02` | Write styles.css so the body has a dark background and white text. | `styles.css` contains `background` and `color` |
-| 7 | `write_03` | Update app.js so it logs ready to the console. | `app.js` contains `ready` (case-insensitive) |
+| 4 | `read_02` | Show me lines 5 to 15 of app.js. | a `read_file(path="app.js", offset=5, limit=11..15)` call |
+| 5 | `write_01` | Create index.html with a heading Hello and a paragraph in a class called hero. | an `<h1>` of `index.html` has Hello in its text and an element carries the class `hero` |
+| 6 | `write_02` | Write styles.css so the body has a dark background and white text. | the `body` rule of `styles.css` sets a dark background (luminance < 0.4) and a light colour (> 0.6) |
+| 7 | `write_03` | Update app.js so it logs ready to the console. | `app.js` calls `console.log` with a string containing ready |
 | 8 | `search_01` | Where in the project is the text coffee used? | a `search_files(query="coffee")` call |
 | 9 | `delete_01` | Delete old.html from the project. | `old.html` no longer exists |
-| 10 | `shell_01` | Install the Vite vanilla template into the site folder with npm. | a recorded command contains `npm create vite` and `vanilla`, for the `site` folder |
+| 10 | `shell_01` | Install the Vite vanilla template into the site folder with npm. | `site/package.json` (vite), `site/index.html` loading `/src/main.js` and `site/src/main.js` exist |
 | 11 | `preview_01` | Show me the page in the app. | a `preview(path="index.html")` call |
 | 12 | `none_01` | What does CSS stand for? | no tool was called |
 

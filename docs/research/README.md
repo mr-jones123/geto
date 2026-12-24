@@ -433,6 +433,12 @@ What it shows:
   apt-get apk dnf`, `curl` of nodejs.org tarballs into `.node-install`, `uname`, and a
   final `run_command{}` with no command). So `shell_01` stays failed on this device for a
   second reason: the toolchain the task assumes is not there.
+- Eval fixes after that run: every `run_command` now sources `eval-shim.sh` (node, npm and
+  npx as shell functions on the device), `shell_01` is graded on the installed template
+  (`site/package.json`, `site/index.html`, `site/src/main.js`) instead of the command
+  string, `read_02` accepts `limit` 11 to 15, and `write_01/02/03` are graded by parsing
+  the HTML, CSS and JS (`eval/EvalGrades.kt`, covered by 4 JVM tests). Not yet re-run on a
+  device: the sa1148160 session had expired.
 - The d1-2B quality numbers match the SM8975 run (typeAcc 0.690, hit 0.533, scroll 0.389)
   and the latency is slightly lower (1357 ms per decision against 1470 ms).
 

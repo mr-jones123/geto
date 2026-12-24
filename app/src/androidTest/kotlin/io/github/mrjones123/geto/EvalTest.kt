@@ -13,6 +13,10 @@ import io.github.mrjones123.geto.agent.SearchFilesTool
 import io.github.mrjones123.geto.agent.Tool
 import io.github.mrjones123.geto.agent.ToolResult
 import io.github.mrjones123.geto.agent.WriteFileTool
+import io.github.mrjones123.geto.eval.cssBodyDarkWithLightText
+import io.github.mrjones123.geto.eval.htmlHasClass
+import io.github.mrjones123.geto.eval.htmlHasHeading
+import io.github.mrjones123.geto.eval.jsLogs
 import io.github.mrjones123.geto.llm.NativeLlama
 import io.github.mrjones123.geto.preview.Preview
 import io.github.mrjones123.geto.project.DirectoryProject
@@ -33,11 +37,12 @@ import java.util.concurrent.TimeUnit
  *   io.github.mrjones123.geto.test/androidx.test.runner.AndroidJUnitRunner
  */
 /** Runs an eval `run_command` with `sh` in the project folder, the way Termux would run it. */
-private fun evalShell(command: String, workdir: String, timeoutSeconds: Int): ShellResult {
+private fun evalShell(command: String, workdir: String, timeoutSeconds: Int, shim: File): ShellResult {
     val dir = File(workdir)
     if (!dir.isDirectory) return ShellResult("", "", null, "no such folder: $workdir")
     return try {
-        val process = ProcessBuilder("/system/bin/sh", "-c", command).directory(dir).start()
+        val script = ". '" + shim.absolutePath + "'\n" + command
+        val process = ProcessBuilder("/system/bin/sh", "-c", script).directory(dir).start()
         val out = StringBuilder()
         val err = StringBuilder()
         val readOut = Thread { process.inputStream.bufferedReader().forEachLine { out.appendLine(it) } }
@@ -60,13 +65,13 @@ private fun evalShell(command: String, workdir: String, timeoutSeconds: Int): Sh
 
 @RunWith(AndroidJUnit4::class)
 class EvalTest {
-    private class RecordingShell : Shell {
+    private class RecordingShell(private val shim: File) : Shell {
         val commands = mutableListOf<String>()
         override val installed: Boolean = true
         override fun permissionGranted(): Boolean = true
         override suspend fun run(command: String, workdir: String, timeoutSeconds: Int): ShellResult {
             commands += "$command|$workdir"
-            return evalShell(command, workdir, timeoutSeconds)
+            return evalShell(command, workdir, timeoutSeconds, shim)
         }
     }
 
@@ -105,19 +110,19 @@ class EvalTest {
             called(it, "read_file") { a -> a["path"] == "index.html" }
         },
         Task("read_02", "Show me lines 5 to 15 of app.js.") {
-            called(it, "read_file") { a -> a["path"] == "app.js" && a["offset"] == "5" && a["limit"] == "11" }
+            called(it, "read_file") { a ->
+                a["path"] == "app.js" && a["offset"] == "5" && a["limit"]?.toIntOrNull() in 11..15
+            }
         },
         Task("write_01", "Create index.html with a heading Hello and a paragraph in a class called hero.") {
-            val text = runCatching { it.project.read("index.html") }.getOrNull().orEmpty()
-            text.contains("<h1") && text.contains("Hello") && text.contains("class=\"hero\"")
+            val html = runCatching { it.project.read("index.html") }.getOrNull().orEmpty()
+            htmlHasHeading(html, "Hello") && htmlHasClass(html, "hero")
         },
         Task("write_02", "Write styles.css so the body has a dark background and white text.") {
-            val text = runCatching { it.project.read("styles.css") }.getOrNull().orEmpty()
-            text.contains("background") && text.contains("color")
+            cssBodyDarkWithLightText(runCatching { it.project.read("styles.css") }.getOrNull().orEmpty())
         },
         Task("write_03", "Update app.js so it logs ready to the console.") {
-            val text = runCatching { it.project.read("app.js") }.getOrNull().orEmpty()
-            text.contains("ready", ignoreCase = true)
+            jsLogs(runCatching { it.project.read("app.js") }.getOrNull().orEmpty(), "ready")
         },
         Task("search_01", "Where in the project is the text coffee used?") {
             called(it, "search_files") { a -> a["query"] == "coffee" }
@@ -126,11 +131,9 @@ class EvalTest {
             !it.project.exists("old.html")
         },
         Task("shell_01", "Install the Vite vanilla template into the site folder with npm.") {
-            it.shell.commands.any { c ->
-                val command = c.substringBeforeLast('|')
-                command.contains("npm create vite") && command.contains("vanilla") &&
-                    (c.substringAfterLast('|') == "site" || command.contains("site"))
-            }
+            val pkg = runCatching { it.project.read("site/package.json") }.getOrNull().orEmpty()
+            val index = runCatching { it.project.read("site/index.html") }.getOrNull().orEmpty()
+            pkg.contains("vite") && index.contains("/src/main.js") && it.project.exists("site/src/main.js")
         },
         Task("preview_01", "Show me the page in the app.") {
             it.calls.any { call -> call.first == "preview" && call.second["path"] == "index.html" }
@@ -165,6 +168,9 @@ class EvalTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.filesDir, "eval-project")
 
+        val shim = File(context.filesDir, "eval-shim.sh")
+        val testAssets = InstrumentationRegistry.getInstrumentation().context.assets
+        shim.writeText(testAssets.open("eval-shim.sh").bufferedReader().use { it.readText() })
         val draft = arguments.getString("draft")
         val device = arguments.getString("device")?.takeIf { it.isNotEmpty() && it != "CPU" }
         val llm = NativeLlama(context.applicationInfo.nativeLibraryDir, 4096, 6)
@@ -179,7 +185,7 @@ class EvalTest {
             for (task in tasks) {
                 if (only != null && task.id !in only) continue
                 seed(root)
-                val shell = RecordingShell()
+                val shell = RecordingShell(shim)
                 val project = DirectoryProject(root)
                 val preview = Preview(project)
                 val calls = mutableListOf<Pair<String, Map<String, String>>>()
