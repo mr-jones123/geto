@@ -134,6 +134,7 @@ class EvalTest {
         val maxTokens = arguments.getString("maxTokens")?.toIntOrNull() ?: 1024
         val thinking = arguments.getString("thinking") != "0"
         val only = arguments.getString("only")?.split(',')?.map { it.trim() }?.toSet()
+        val maxRounds = arguments.getString("maxRounds")?.toIntOrNull() ?: 8
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.filesDir, "eval-project")
 
@@ -167,7 +168,7 @@ class EvalTest {
                 val agent = Agent(
                     llm = llm,
                     tools = tools,
-                    maxRounds = 8,
+                    maxRounds = maxRounds,
                     maxTokens = maxTokens,
                     enableThinking = thinking,
                     approve = { true },

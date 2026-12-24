@@ -264,6 +264,7 @@ decodeTps=... totalMs=... reply=<chars>`; the `geto` tag logs the spec lines.
 | `only` | all | comma list of task ids |
 | `draft` | none | DFlash2 draft GGUF path |
 | `device` | `CPU` | empty or `CPU` keeps the CPU; any other value (e.g. `HTP0`, `GPUOpenCL`) sets `gpuLayers = 99` and pins that device |
+| `maxRounds` | 8 | round cap passed to `Agent` (the app uses 12) |
 
 It runs the 12 tasks (`docs/tool-call-eval.md`) with `NativeLlama(libDir, 4096, 6)`,
 `Agent(..., maxRounds = 8, maxTokens = maxTokens, enableThinking = thinking,

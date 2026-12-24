@@ -389,6 +389,7 @@ aggregates the run JSONs into `report.md` (artifacts:
 | Nanbeige HTP0 + DFlash2 (draft on HTP0) | - | 7.91 tok/s, TTFT 179 ms, total 16.2 s, 26/297 accepted | 791 / 791 MB | npu 96.1 C, cpu 79.9 C |
 | d1-2B HTP0, 100 rows | typeAcc 0.690, typeAccExpr 0.767, hit 0.533, scroll 0.389 | 1357 ms/decision, prefill 1343 ms, 6462 prompt tokens | 396 / 593 MB | npu 105.4 C, cpu 102.4 C, modem 91.9 C |
 | Nanbeige HTP0, 12-task eval | 11/12 (`shell_01` fails) | 726 s total, 25 to 145 s per task | 396 / 792 MB | npu 105.4 C, cpu 88.8 C, modem 91.5 C |
+| Nanbeige HTP0, `shell_01` only, maxRounds 16 | 0/1 | 162 s, 16 calls | 790 / 790 MB | npu 105.8 C, cpu 86.8 C, modem 89.9 C |
 
 What it shows:
 
@@ -419,6 +420,13 @@ What it shows:
   peak was the same NPU zone (105.4 C) as the d1 run. The `EvalTest` command line was
   `-e model <Nanbeige> -e modelName nanbeige-htp0 -e device HTP0 -e runs 1 -e maxTokens 1024
   -e thinking 1`.
+- Raising the round cap does not fix `shell_01`. With `-e maxRounds 16 -e only=shell_01` on
+  Nanbeige HTP0 the model used all 16 rounds (162 s) and never ran the scaffolder: it ran
+  `which npm node`, `ls /usr/bin`, `echo hello`, `pwd`, `npm init -y site`, `cd site && npm
+  install vite` and `npm install vite --yes`, plus `ls` checks. `run_command` is recorded,
+  not executed (the fake shell returns `(recorded)`), so those probes give it no output to
+  correct against; the missing command is the `npm create vite ... --template vanilla`
+  invocation, as on the 8-round run.
 - The d1-2B quality numbers match the SM8975 run (typeAcc 0.690, hit 0.533, scroll 0.389)
   and the latency is slightly lower (1357 ms per decision against 1470 ms).
 
