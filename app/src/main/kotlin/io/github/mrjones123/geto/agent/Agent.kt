@@ -39,7 +39,7 @@ class Agent(
                 history += Message(Role.ASSISTANT, reply.content)
                 return reply.content.trim()
             }
-            history += Message(Role.ASSISTANT, reply.content, toolCalls = reply.toolCalls)
+            history += Message(Role.ASSISTANT, reply.content, toolCalls = reply.toolCalls, reasoning = reply.reasoning)
             for (invocation in reply.toolCalls) {
                 val call = ToolCall(invocation.name, Wire.argsMap(invocation.arguments))
                 onEvent(AgentEvent.ToolCalled(call))

@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit
  *   io.github.mrjones123.geto.test/androidx.test.runner.AndroidJUnitRunner
  */
 /** Runs an eval `run_command` with `sh` in the project folder, the way Termux would run it. */
-private fun evalShell(command: String, workdir: String, timeoutSeconds: Int, shim: File): ShellResult {
+internal fun evalShell(command: String, workdir: String, timeoutSeconds: Int, shim: File): ShellResult {
     val dir = File(workdir)
     if (!dir.isDirectory) return ShellResult("", "", null, "no such folder: $workdir")
     return try {

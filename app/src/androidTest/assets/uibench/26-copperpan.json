@@ -1,0 +1,11 @@
+{
+  "id": 26,
+  "category": "Local/Service",
+  "title": "CopperPan Bistro",
+  "type": "Website",
+  "sector": "Hospitality, Food & Travel",
+  "goal": "booking",
+  "scenario": "Neighborhood bistro site with seasonal menu, chef story, and gallery. Show hours, location map, and a special events note. Reservations link to a third‑party system; do not store user data. Include a private dining inquiry form and a press kit download. Add dietary tags on menu items and a newsletter sign‑up. Provide a short sourcing note on farms and seafood to strengthen brand values. Include a simple parking and transit guide to reduce booking friction for first‑timers.",
+  "vibe": "Cozy and modern, balancing warmth with clear details for easy dining decisions.",
+  "constraints": "External reservations; press kit; dietary tags."
+}

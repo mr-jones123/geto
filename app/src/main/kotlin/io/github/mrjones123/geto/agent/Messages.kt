@@ -10,6 +10,7 @@ data class Message(
     val toolCalls: List<ToolInvocation> = emptyList(),
     val toolCallId: String = "",
     val toolName: String = "",
+    val reasoning: String = "",
 )
 
 enum class Role(val value: String) {

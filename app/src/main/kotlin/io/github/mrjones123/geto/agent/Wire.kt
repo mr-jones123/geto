@@ -51,6 +51,7 @@ object Wire {
                     }
                     Role.ASSISTANT -> {
                         put("content", JsonPrimitive(m.content))
+                        if (m.reasoning.isNotEmpty()) put("reasoning", JsonPrimitive(m.reasoning))
                         if (m.toolCalls.isNotEmpty()) {
                             put("tool_calls", buildJsonArray {
                                 for (c in m.toolCalls) {
@@ -59,7 +60,10 @@ object Wire {
                                         put("type", JsonPrimitive("function"))
                                         put("function", buildJsonObject {
                                             put("name", JsonPrimitive(c.name))
-                                            put("arguments", JsonPrimitive(c.arguments))
+                                            val args = runCatching {
+                                                json.parseToJsonElement(c.arguments) as? JsonObject
+                                            }.getOrNull()
+                                            put("arguments", JsonPrimitive(if (args != null) c.arguments else "{}"))
                                         })
                                     })
                                 }
