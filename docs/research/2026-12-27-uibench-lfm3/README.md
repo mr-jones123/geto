@@ -117,6 +117,57 @@ EvalTest sanity on HTP0: `read_02`, `write_01`, `write_02` 3/3 pass.
   after scrolling. Missing vs the brief: the map is a placeholder box, reservations are
   an inline modal form (not an external link), press kit is an alert.
 
+
+## Nanbeige4.3-3B Q4_K_M on HTP0: crash, corruption, then two files
+
+Model `Nanbeige/Nanbeige4.3-3B-GGUF` Q4_K_M (2,793,675,360 B, sha256 `13e6af49…67d8`),
+plain decode (no DFlash draft), threads 6, ctx 16384, maxTokens 8192.
+
+- **Crash at ctx 24576.** The first launch on HTP0 (ctx 24576) crashed the unit during
+  model load; QDC showed the crash-dump screen and the unit came back about 1.5 min later.
+  ctx 4096-16384 load and run.
+- **Crash corrupted the model file.** After the reboot the file sha256 on disk was
+  `abadbe6a…`, not `13e6af49…`. Every run on that file (CPU, HTP0, GPUOpenCL; ctx 4096 and
+  16384; thinking on/off; UiBenchTest and EvalTest `list_01`) emitted degenerate
+  mixed-language token streams (` user cra wants 创建一个名为 …`). Re-pushed the verified
+  file and re-checked the hash on the device before running again. Lesson: after a device
+  crash, re-verify model sha256 on the device before trusting any output.
+- **Thinking on, ctx 16384.** Rounds 1-3 were quick tool calls (`list_files`, two
+  `run_command`s to probe the toolchain). Round 4 then spent the whole 8,192-token budget
+  thinking and drafting HTML (1,128 s, 7.27 tok/s, 26,967 chars) and was cut mid-argument
+  (`write_file` with no args, 4 rounds later still failing). Killed at ~25 min.
+- **Thinking off, ctx 16384, same task.** Rounds 1-4: `list_files`, `list_files(project)`
+  (rejected), `run_command(pwd && ls -la)`, `run_command(mkdir -p project)`, 2-4 s each.
+  Round 5 wrote `project/index.html` (20,234 chars, 6,781 tok, 908 s, 7.47 tok/s); round 6
+  wrote `project/styles.css` (17,143 chars, 6,836 tok, 1,436 s, 4.76 tok/s, throttled).
+  Rounds 7-10 tried `write_file` for `app.js` but the prompt had grown to ~15.4k tokens
+  (the 20 KB HTML and 17 KB CSS live in the tool-call history), leaving only ~900 tokens
+  of the 16,384-token window; every call was cut mid-argument (`write_file needs a path`).
+  Ended at maxRounds 10: **3,260 s (54 min), 10 calls, 2 files** (index 20,896 B, CSS
+  18,603 B), no `app.js`, no `preview` call, reply "Stopped after 10 rounds without an
+  answer."
+- **Thermal and memory** (sampler every ~2 s, `nanbeige/samples-thermal-mem.txt`, last
+  1,751 s covering rounds 6-10): peak NPU **107.2 C** (median 102.6), CPU **105.7 C**
+  (median 89.9), modem 95.7, DDR 94.2 (median 93.4), GPU 90.3, sys 77.5. Decode fell
+  11.2 -> 7.5 -> 4.8 -> 3.9 tok/s as the unit throttled. Memory: peak app RSS **270 MB**,
+  peak HWM **784 MB**, min MemAvailable **6.28 GB** of 15.5 GB (the weights live in the
+  HTP session; the Hexagon backend reserved ~3.35 GB vmem at ctx 16384). Battery telemetry
+  on QDC stays at idle level, so energy is not meaningful.
+  The earlier thinking-on run sampled a matching window (1,027 s): NPU 107.6, CPU 105.7,
+  modem 95.7, DDR 94.2, GPU 89.9, sys 77.0; RSS 261 MB, HWM 779 MB, min avail 6.26 GB.
+- **Site quality.** Sections: hero, seasonal menu with dietary tags and filter pills,
+  chef story, gallery, events, external reservations block, private dining form,
+  newsletter, sourcing note, footer; a serif hero and card grid, clearly the most
+  designed-looking of the three models. Two defects: the gallery `<img>` data-URI SVGs
+  contain raw `<` / unclosed tags, so the four gallery images are broken, and `app.js`
+  was never written (its `<script src="app.js">` 404s; menu filtering and form handlers
+  are missing). No map embed (placeholder box), no `preview` call.
+- **bench.py now covers UiBenchTest**: it parses the `DONE model=` line and each
+  `GEN device=` line (and captures the `GetoUiBench` tag), so a future run gets the full
+  four-axis JSON (quality, speed/memory, battery, thermal) in one file. The wrapper job
+  for this run was cancelled by an aborted turn, so the numbers above come from the
+  sampler file.
+
 ## Files here
 
 - LFM3: `site.tar.gz` (run-6 output), `transcript-cpu.txt`, `shot-desktop-1440.png`,
@@ -125,4 +176,7 @@ EvalTest sanity on HTP0: `read_02`, `write_01`, `write_02` 3/3 pass.
   `qwen2b/shot-desktop-1440.png`, `qwen2b/shot-mobile-390.png`.
 - Qwen3.5-4B: `qwen4b/site.tar.gz`, `qwen4b/transcript.txt`, `qwen4b/run.log`,
   `qwen4b/shot-desktop-1440.png`, `qwen4b/shot-mobile-390.png`.
+- Nanbeige4.3-3B: `nanbeige/site.tar.gz`, `nanbeige/transcript.txt`, `nanbeige/run.log`,
+  `nanbeige/shot-desktop-1440.png`, `nanbeige/shot-mobile-390.png`,
+  `nanbeige/samples-thermal-mem.txt`.
 - EvalTest: `eval12.log` (LFM3 HTP0), `eval12cpu.log`, `htp0read02.log`.
