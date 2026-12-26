@@ -1,9 +1,12 @@
 # One UI-Bench task through LFM3-1.7B Q4_K_M
 
-**Question:** can quantized LFM3 do one AfterQuery/ui-bench task well in Geto?
-**Answer:** not in the shipped configuration (ctx 4096, maxTokens 1024), and barely when
-given room. On CPU with ctx 16384 / maxTokens 4096 it produced a complete but plain
-static site (`site/`, `shot-*.png`). On HTP0 it never got past broken fragments.
+**Question:** can quantized LFM3 (and Qwen3.5) do one AfterQuery/ui-bench task well in
+Geto?
+**Answer:** LFM3-1.7B no: not in the shipped configuration (ctx 4096, maxTokens 1024), and
+only a beige wireframe on CPU with ctx 16384 / maxTokens 4096 (`site.tar.gz`). Qwen3.5-2B
+on the same settings produced a much fuller page (31 KB of HTML/CSS/JS) with a real
+navbar, hero and card grids, but still stock layout, four broken gallery images and
+`alert()` forms. Neither is a client-deliverable design; Qwen is clearly ahead.
 
 ## Setup
 
@@ -68,8 +71,31 @@ renders at 1440 and 390 with no overflow or console errors, but it is a wirefram
 - `evalShell` made `internal`; `UiBenchTest.kt` + `assets/uibench/26-copperpan.json`.
 - `:app:testDebugUnitTest`: 112 tests, 0 failures.
 
+## Qwen3.5-2B Q4_K_M on the same task (CPU, ctx 16384, maxTokens 4096, thinking on)
+
+Model `unsloth/Qwen3.5-2B-GGUF` Qwen3.5-2B-Q4_K_M.gguf (1,280,835,840 B, sha256
+`aaf42c8b…99223`), same harness and prompt, threads 6, maxRounds 10.
+
+- Run `qwen2b/run.log`: 1,797 s (30 min), 6 calls, 3 files — `index.html` 13,407 B,
+  `styles.css` 7,854 B, `app.js` 10,185 B; `preview` called; 969-char final reply.
+- Rounds: `list_files`, `write_file index.html` (3,441 tok, 6.4 min), `write_file
+  styles.css` (2,789 tok, 11 min), `write_file app.js` (2,229 tok, 6 min), `preview`,
+  `list_files`, final reply. TTFT grew from 7 s to 97 s per round as the prompt grew
+  (hybrid memory re-prefills), decode 4.5-10 tok/s.
+- Site: sticky-looking top nav with anchors, hero with two CTAs, About, 3x3 menu cards
+  with prices and dietary tags, chef story, gallery, events cards, contact block,
+  private dining form, press kit, sourcing (farms/seafood/local), parking/transit cards,
+  footer. Renders on 1440 and 390 with no horizontal overflow.
+- Defects: gallery references `gallery/1.jpg`-`4.jpg` that were never written (four
+  broken images); every action is an `alert()`; reservations and event buttons are
+  `href="#"`; "Add to Order" cart and $ prices are invented; palette and layout are a
+  generic brown/orange template with no imagery. Still much closer to a website than
+  LFM3's output.
+
 ## Files here
 
-`site/` run-6 output; `transcript-cpu.txt` run-6 raw rounds; `shot-desktop-1440.png`,
-`shot-mobile-390.png`; `live.log` run 1, `run2.log`-`run6.log`; `eval12.log` (HTP0),
-`eval12cpu.log`, `htp0read02.log` (EvalTest).
+- LFM3: `site.tar.gz` (run-6 output), `transcript-cpu.txt`, `shot-desktop-1440.png`,
+  `shot-mobile-390.png`, `live.log`, `run2.log`-`run6.log`.
+- Qwen3.5-2B: `qwen2b/site.tar.gz`, `qwen2b/transcript.txt`, `qwen2b/run.log`,
+  `qwen2b/shot-desktop-1440.png`, `qwen2b/shot-mobile-390.png`.
+- EvalTest: `eval12.log` (LFM3 HTP0), `eval12cpu.log`, `htp0read02.log`.
