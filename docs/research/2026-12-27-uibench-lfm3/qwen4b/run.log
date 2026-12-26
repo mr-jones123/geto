@@ -1,0 +1,35 @@
+12-26 11:22:06.625 D/AndroidRuntime( 5889): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 11:22:06.628 I/AndroidRuntime( 5889): Using default boot image
+12-26 11:22:06.628 I/AndroidRuntime( 5889): Leaving lock profiling enabled
+12-26 11:22:06.683 D/AndroidRuntime( 5889): Calling main entry com.android.commands.am.Am
+12-26 11:22:06.924 I/TestRunner( 5903): run started: 1 tests
+12-26 11:22:06.924 I/TestRunner( 5903): started: run(io.github.mrjones123.geto.UiBenchTest)
+12-26 11:22:09.736 I/GetoUiBench( 5903): LOAD model=qwen35-4b-htp0-8k ms=2771 ctx=24576 threads=6 device=HTP0
+12-26 11:22:24.235 I/GetoPerf( 5903): GEN device=HTP0 tokens=264 ttftMs=671.8 decodeTps=19.03 totalMs=14488.4
+12-26 11:22:24.238 I/GetoUiBench( 5903): ROUND 1 reason=tool_call ms=14501 chars=1066 device=HTP0 tokens=264 ttftMs=671.8 decodeTps=19.03 totalMs=14488.4 call=list_files()
+12-26 11:22:24.238 I/GetoUiBench( 5903): CALL 1 list_files args=[] lens={}
+12-26 11:22:24.239 I/GetoUiBench( 5903): RESULT 1 list_files ok=true text=The folder "project" is empty.
+12-26 11:27:55.019 I/GetoPerf( 5903): GEN device=HTP0 tokens=5915 ttftMs=805.3 decodeTps=17.92 totalMs=330776.5
+12-26 11:27:55.032 I/GetoUiBench( 5903): ROUND 2 reason=tool_call ms=330794 chars=25190 device=HTP0 tokens=5915 ttftMs=805.3 decodeTps=17.92 totalMs=330776.5 call=write_file(path=index.html, content=<!DOCTYPE html> <html lang="en"> <head>     <meta charset="UTF-8">     <meta name="viewport" content="width=device-width, initial-scale=1.0")
+12-26 11:27:55.033 I/GetoUiBench( 5903): CALL 2 write_file args=[path, content] lens={path=10, content=24434}
+12-26 11:27:55.036 I/GetoUiBench( 5903): RESULT 2 write_file ok=true text=Saved index.html (24434 characters).
+12-26 11:34:20.126 I/GetoPerf( 5903): GEN device=HTP0 tokens=5927 ttftMs=4963.6 decodeTps=15.59 totalMs=385075.4
+12-26 11:34:20.136 I/GetoUiBench( 5903): ROUND 3 reason=tool_call ms=385103 chars=17721 device=HTP0 tokens=5927 ttftMs=4963.6 decodeTps=15.59 totalMs=385075.4 call=write_file(content=/* CopperPan Bistro - Cozy Modern Styling */  /* CSS Variables */ :root {     --primary-color: #8B4513;     --secondary-color: #D2691E;     , path=styles.css)
+12-26 11:34:20.136 I/GetoUiBench( 5903): CALL 3 write_file args=[content, path] lens={content=17531, path=10}
+12-26 11:34:20.137 I/GetoUiBench( 5903): RESULT 3 write_file ok=true text=Saved styles.css (17531 characters).
+12-26 11:36:57.579 I/GetoPerf( 5903): GEN device=HTP0 tokens=2048 ttftMs=10003.9 decodeTps=13.88 totalMs=157431.9
+12-26 11:36:57.583 I/GetoUiBench( 5903): ROUND 4 reason=tool_call ms=157447 chars=8775 device=HTP0 tokens=2048 ttftMs=10003.9 decodeTps=13.88 totalMs=157431.9 call=write_file(content=// CopperPan Bistro - JavaScript  // Navigation Toggle const navToggle = document.querySelector('.nav-toggle'); const navMenu = document.que, path=app.js)
+12-26 11:36:57.583 I/GetoUiBench( 5903): CALL 4 write_file args=[content, path] lens={content=8590, path=6}
+12-26 11:36:57.585 I/GetoUiBench( 5903): RESULT 4 write_file ok=true text=Saved app.js (8590 characters).
+12-26 11:37:12.897 I/GetoPerf( 5903): GEN device=HTP0 tokens=44 ttftMs=12152.6 decodeTps=13.66 totalMs=15300.0
+12-26 11:37:12.898 I/GetoUiBench( 5903): ROUND 5 reason=tool_call ms=15315 chars=183 device=HTP0 tokens=44 ttftMs=12152.6 decodeTps=13.66 totalMs=15300.0 call=preview(path=index.html)
+12-26 11:37:12.898 I/GetoUiBench( 5903): CALL 5 preview args=[path] lens={path=10}
+12-26 11:37:12.900 I/GetoUiBench( 5903): RESULT 5 preview ok=true text=Showing index.html to the user at http://127.0.0.1:38775/index.html. Later saves in the folder reload the page by themselves.
+12-26 11:37:46.342 I/GetoPerf( 5903): GEN device=HTP0 tokens=285 ttftMs=12455.0 decodeTps=13.54 totalMs=33427.0
+12-26 11:37:46.343 I/GetoUiBench( 5903): ROUND 5 reason=done ms=33445 chars=1247 device=HTP0 tokens=285 ttftMs=12455.0 decodeTps=13.54 totalMs=33427.0 replyChars=0
+12-26 11:37:46.345 I/GetoUiBench( 5903): DONE model=qwen35-4b-htp0-8k task=26 ms=936605 rounds=5 calls=5 files=3 reply=
+12-26 11:37:46.345 I/GetoUiBench( 5903): FILES app.js 8590 bytes | index.html 24483 bytes | styles.css 17531 bytes
+12-26 11:37:46.354 I/GetoUiBench( 5903): OUT /storage/emulated/0/Android/data/io.github.mrjones123.geto/files/uibench-out
+12-26 11:37:46.480 I/TestRunner( 5903): finished: run(io.github.mrjones123.geto.UiBenchTest)
+12-26 11:37:46.484 I/TestRunner( 5903): run finished: 1 tests, 0 failed, 0 ignored
+12-26 11:37:46.493 I/AndroidRuntime( 5889): VM exiting with result code 0.

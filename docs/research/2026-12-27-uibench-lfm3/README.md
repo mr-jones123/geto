@@ -4,9 +4,10 @@
 Geto?
 **Answer:** LFM3-1.7B no: not in the shipped configuration (ctx 4096, maxTokens 1024), and
 only a beige wireframe on CPU with ctx 16384 / maxTokens 4096 (`site.tar.gz`). Qwen3.5-2B
-on the same settings produced a much fuller page (31 KB of HTML/CSS/JS) with a real
-navbar, hero and card grids, but still stock layout, four broken gallery images and
-`alert()` forms. Neither is a client-deliverable design; Qwen is clearly ahead.
+on CPU (30 min) produced a 31 KB site; Qwen3.5-4B on HTP0 (15.6 min) produced a 50.6 KB
+site that covers every brief item structurally, though with placeholder art, a placeholder
+map and an inline reservation modal instead of an external link. Inference-wise Qwen3.5-4B
+on HTP0 is the only setup that completes the full loop in a practical time.
 
 ## Setup
 
@@ -92,10 +93,36 @@ Model `unsloth/Qwen3.5-2B-GGUF` Qwen3.5-2B-Q4_K_M.gguf (1,280,835,840 B, sha256
   generic brown/orange template with no imagery. Still much closer to a website than
   LFM3's output.
 
+
+## Qwen3.5-4B Q4_K_M on the same task (HTP0, ctx 24576, maxTokens 8192, thinking on)
+
+Model `unsloth/Qwen3.5-4B-GGUF` Qwen3.5-4B-Q4_K_M.gguf (2,740,937,888 B, sha256
+`00fe7986…1a4`), same harness and prompt, threads 6, maxRounds 10, plain decode.
+Host is SM8750 (Hexagon v79); PerfTest: CPU 1.32 tok/s, HTP0 9.32 tok/s short prompt.
+EvalTest sanity on HTP0: `read_02`, `write_01`, `write_02` 3/3 pass.
+
+- Run `qwen4b/run.log`: 936.6 s (15.6 min), 5 calls, 3 files — `index.html` 24,483 B,
+  `styles.css` 17,531 B, `app.js` 8,590 B (50.6 KB total).
+- Rounds on HTP0 at 13.5-19 tok/s: `list_files` 14.5 s; `write_file index.html` 5,915 tok
+  / 331 s; `write_file styles.css` 5,927 tok / 385 s; `write_file app.js` 2,048 tok /
+  157 s; `preview` 15 s; final round 285 tok of reasoning and an empty reply.
+- First attempt at maxTokens 4096 truncated `write_file` twice (17.9k and 15.1k chars
+  generated, arguments lost, `write_file needs a path`); 8192 + ctx 24576 finishes it.
+- Site: nav, hero, 3x3 menu cards with prices and dietary tags, chef story with CSS
+  portrait placeholder, 6 CSS gallery tiles, 4 event cards, private dining form,
+  reservation modal, sourcing (farms/seafood/seasonal/meat), parking/transit cards,
+  "Find Us" with map placeholder, hours, newsletter, press kit button, footer. No `<img>`
+  tags and no console errors. Sections start at `opacity: 0` and fade in through
+  `IntersectionObserver`, so an unscrolled full-page shot looks blank; `shot-*.png` are
+  after scrolling. Missing vs the brief: the map is a placeholder box, reservations are
+  an inline modal form (not an external link), press kit is an alert.
+
 ## Files here
 
 - LFM3: `site.tar.gz` (run-6 output), `transcript-cpu.txt`, `shot-desktop-1440.png`,
   `shot-mobile-390.png`, `live.log`, `run2.log`-`run6.log`.
 - Qwen3.5-2B: `qwen2b/site.tar.gz`, `qwen2b/transcript.txt`, `qwen2b/run.log`,
   `qwen2b/shot-desktop-1440.png`, `qwen2b/shot-mobile-390.png`.
+- Qwen3.5-4B: `qwen4b/site.tar.gz`, `qwen4b/transcript.txt`, `qwen4b/run.log`,
+  `qwen4b/shot-desktop-1440.png`, `qwen4b/shot-mobile-390.png`.
 - EvalTest: `eval12.log` (LFM3 HTP0), `eval12cpu.log`, `htp0read02.log`.
