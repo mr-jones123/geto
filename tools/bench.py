@@ -254,6 +254,22 @@ def _on_eval(line: str, acc: dict) -> None:
     acc["tasks"].append(parse_kv(line.split("EVAL", 1)[1]))
 
 
+UBENCH = re.compile(r"DONE model=\S+ task=(\d+) ms=(\d+) rounds=(\d+) calls=(\d+) files=(\d+)")
+
+
+def _on_ubench_done(line: str, acc: dict) -> None:
+    m = UBENCH.search(line)
+    if m:
+        task, ms, rounds, calls, files = (int(x) for x in m.groups())
+        acc["quality"]["ubench"] = {
+            "task": task, "ms": ms, "rounds": rounds, "calls": calls, "files": files,
+        }
+
+
+def _on_gen(line: str, acc: dict) -> None:
+    acc["speed"].setdefault("gens", []).append(parse_kv(line.split("GEN ", 1)[1]))
+
+
 def _on_spec(line: str, acc: dict) -> None:
     acc["speed"]["spec"] = parse_kv("tokens=" + line.split("spec tokens=", 1)[1])
 
@@ -267,6 +283,8 @@ def _on_d1(line: str, acc: dict) -> None:
 HANDLERS = (
     ("RESULT model=", _on_result),
     ("EVAL model=", _on_eval),
+    ("DONE model=", _on_ubench_done),
+    ("GEN device=", _on_gen),
     ("D1EVAL_SUMMARY", _on_d1),
     ("spec tokens=", _on_spec),
 )
@@ -336,7 +354,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     log_path = out_dir / (args.label + ".logcat")
     log_file = log_path.open("w")
     logcat_proc = subprocess.Popen(
-        [adb_bin, "logcat", "-v", "time", "-s", "GetoPerf", "GetoD1", "GetoEval", "geto"],
+        [adb_bin, "logcat", "-v", "time", "-s", "GetoPerf", "GetoD1", "GetoEval", "GetoUiBench", "geto"],
         stdout=log_file, stderr=subprocess.STDOUT, env=adb_env(args.port),
     )
     base = sample(adb_bin, args.port)
@@ -376,6 +394,10 @@ def qcell(r: dict) -> str:
     q = r.get("quality", {})
     if "eval" in q:
         return "eval %d/%d" % (q["eval"]["pass"], q["eval"]["total"])
+    if "ubench" in q:
+        u = q["ubench"]
+        return "ubench task %d: %d calls, %d files, %d rounds, %d ms" % (
+            u["task"], u["calls"], u["files"], u["rounds"], u["ms"])
     if "d1" in q:
         d = q["d1"]
         return "typeAcc %.3f hit %.3f scroll %.3f" % (d.get("typeAcc", 0), d.get("hit", 0), d.get("scroll", 0))
@@ -387,6 +409,15 @@ def scell(r: dict) -> str:
     if "perf" in s:
         p = s["perf"]
         return f"{p.get('decodeTps', 'n/a')} tok/s, TTFT {p.get('ttftMs', 'n/a')} ms, total {p.get('totalMs', 'n/a')} ms"
+    if "gens" in s and s["gens"]:
+        g = s["gens"]
+        tps = sorted(x.get("decodeTps", 0) for x in g)
+        ttft = [x.get("ttftMs", 0) for x in g]
+        total = sum(x.get("totalMs", 0) for x in g) / 1000.0
+        toks = sum(x.get("tokens", 0) for x in g)
+        med = tps[len(tps) // 2]
+        return ("%d gens, %d tok, %.2f tok/s median, TTFT %.0f-%.0f ms, %.1f s" %
+                (len(g), toks, med, min(ttft), max(ttft), total))
     if "d1" in s:
         d = s["d1"]
         return f"{d.get('msPer', 'n/a')} ms/decision, prefill {d.get('prefillMs', 'n/a')} ms, {int(d.get('promptTokens', 0))} tokens"
