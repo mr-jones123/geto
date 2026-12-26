@@ -1,0 +1,150 @@
+12-26 10:07:42.340 D/AndroidRuntime( 5267): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 10:07:42.343 I/AndroidRuntime( 5267): Using default boot image
+12-26 10:07:42.343 I/AndroidRuntime( 5267): Leaving lock profiling enabled
+12-26 10:07:42.395 D/AndroidRuntime( 5267): Calling main entry com.android.commands.am.Am
+12-26 10:07:42.594 I/TestRunner( 5283): run started: 1 tests
+12-26 10:07:42.594 I/TestRunner( 5283): started: run(io.github.mrjones123.geto.UiBenchTest)
+12-26 10:07:43.591 I/GetoUiBench( 5283): LOAD model=lfm3-htp0-reason ms=964 ctx=16384 threads=6 device=HTP0
+12-26 10:07:48.041 I/GetoPerf( 5283): GEN device=HTP0 tokens=215 ttftMs=157.9 decodeTps=49.96 totalMs=4441.1
+12-26 10:07:48.043 I/GetoUiBench( 5283): ROUND 1 reason=tool_call ms=4451 chars=1001 device=HTP0 tokens=215 ttftMs=157.9 decodeTps=49.96 totalMs=4441.1 call=list_files()
+12-26 10:07:48.043 I/GetoUiBench( 5283): CALL 1 list_files args=[] lens={}
+12-26 10:07:48.046 I/GetoUiBench( 5283): RESULT 1 list_files ok=true text=The folder "project" is empty.
+12-26 10:07:58.485 I/GetoPerf( 5283): GEN device=HTP0 tokens=508 ttftMs=203.4 decodeTps=49.55 totalMs=10434.9
+12-26 10:07:58.487 I/GetoUiBench( 5283): ROUND 2 reason=tool_call ms=10444 chars=2026 device=HTP0 tokens=508 ttftMs=203.4 decodeTps=49.55 totalMs=10434.9 call=write_file(path=index.html, content=<!DOCTYPE html> <html> <head>   <title>CopperPan Bistro</title>   <meta charset="UTF-8">   <head>   <meta charset="UTF-8">   <style>     bod)
+12-26 10:07:58.487 I/GetoUiBench( 5283): CALL 2 write_file args=[path, content] lens={path=10, content=282}
+12-26 10:07:58.488 I/GetoUiBench( 5283): RESULT 2 write_file ok=true text=Saved index.html (282 characters).
+12-26 10:08:08.674 I/GetoPerf( 5283): GEN device=HTP0 tokens=490 ttftMs=227.0 decodeTps=49.12 totalMs=10181.4
+12-26 10:08:08.676 I/GetoUiBench( 5283): ROUND 3 reason=tool_call ms=10188 chars=1991 device=HTP0 tokens=490 ttftMs=227.0 decodeTps=49.12 totalMs=10181.4 call=write_file(path=index.html, content=<!DOCTYPE html> <html> <head>   <title>CopperPan Bistro</title>   <style>     @import 'modern font'   </head>   <html>   <body>     <h1>Copp)
+12-26 10:08:08.676 I/GetoUiBench( 5283): CALL 3 write_file args=[path, content] lens={path=10, content=212}
+12-26 10:08:08.676 I/GetoUiBench( 5283): RESULT 3 write_file ok=true text=Saved index.html (212 characters).
+12-26 10:08:13.417 I/GetoPerf( 5283): GEN device=HTP0 tokens=220 ttftMs=261.4 decodeTps=48.95 totalMs=4735.2
+12-26 10:08:13.418 I/GetoUiBench( 5283): ROUND 4 reason=tool_call ms=4742 chars=1011 device=HTP0 tokens=220 ttftMs=261.4 decodeTps=48.95 totalMs=4735.2 call=write_file(path=index.html, content=<! index.html: - Create a full site with sections. I'll write a complete, modern, cozy bistro site.  Given the tool environment, I'll genera)
+12-26 10:08:13.418 I/GetoUiBench( 5283): CALL 4 write_file args=[path, content] lens={path=10, content=162}
+12-26 10:08:13.419 I/GetoUiBench( 5283): RESULT 4 write_file ok=true text=Saved index.html (162 characters).
+12-26 10:08:18.769 I/GetoPerf( 5283): GEN device=HTP0 tokens=248 ttftMs=267.9 decodeTps=48.65 totalMs=5345.4
+12-26 10:08:18.770 I/GetoUiBench( 5283): ROUND 5 reason=tool_call ms=5352 chars=1096 device=HTP0 tokens=248 ttftMs=267.9 decodeTps=48.65 totalMs=5345.4 call=write_file(path=index.html, content=)
+12-26 10:08:18.770 I/GetoUiBench( 5283): CALL 5 write_file args=[path, content] lens={path=10, content=0}
+12-26 10:08:18.770 I/GetoUiBench( 5283): RESULT 5 write_file ok=true text=Saved index.html (0 characters).
+12-26 10:08:23.228 I/GetoPerf( 5283): GEN device=HTP0 tokens=203 ttftMs=279.2 decodeTps=48.41 totalMs=4451.8
+12-26 10:08:23.229 I/GetoUiBench( 5283): ROUND 6 reason=tool_call ms=4459 chars=858 device=HTP0 tokens=203 ttftMs=279.2 decodeTps=48.41 totalMs=4451.8 call=write_file(path=index.html, content=<!DOCTYPE html> <html> <head>   <meta charset="UTF-8">   <title>CopperPan Bistro</title>   <style>     @import 'modern font'   </head>   <st)
+12-26 10:08:23.229 I/GetoUiBench( 5283): CALL 6 write_file args=[path, content] lens={path=10, content=173}
+12-26 10:08:23.229 I/GetoUiBench( 5283): RESULT 6 write_file ok=true text=Saved index.html (173 characters).
+12-26 10:08:27.644 I/GetoPerf( 5283): GEN device=HTP0 tokens=194 ttftMs=339.7 decodeTps=47.43 totalMs=4408.4
+12-26 10:08:27.645 I/GetoUiBench( 5283): ROUND 7 reason=tool_call ms=4416 chars=871 device=HTP0 tokens=194 ttftMs=339.7 decodeTps=47.43 totalMs=4408.4 call=write_file(path=index.html, content=)
+12-26 10:08:27.645 I/GetoUiBench( 5283): CALL 7 write_file args=[path, content] lens={path=10, content=0}
+12-26 10:08:27.646 I/GetoUiBench( 5283): RESULT 7 write_file ok=true text=Saved index.html (0 characters).
+12-26 10:08:33.363 I/GetoPerf( 5283): GEN device=HTP0 tokens=259 ttftMs=336.2 decodeTps=48.00 totalMs=5710.8
+12-26 10:08:33.364 I/GetoUiBench( 5283): ROUND 8 reason=tool_call ms=5719 chars=1165 device=HTP0 tokens=259 ttftMs=336.2 decodeTps=48.00 totalMs=5710.8 call=write_file(path=index.html, content=)
+12-26 10:08:33.364 I/GetoUiBench( 5283): CALL 8 write_file args=[path, content] lens={path=10, content=0}
+12-26 10:08:33.365 I/GetoUiBench( 5283): RESULT 8 write_file ok=true text=Saved index.html (0 characters).
+12-26 10:08:39.545 I/GetoPerf( 5283): GEN device=HTP0 tokens=281 ttftMs=347.7 decodeTps=48.06 totalMs=6173.8
+12-26 10:08:39.547 I/GetoUiBench( 5283): ROUND 9 reason=tool_call ms=6182 chars=1273 device=HTP0 tokens=281 ttftMs=347.7 decodeTps=48.06 totalMs=6173.8 call=write_file(path=index.html, content=)
+12-26 10:08:39.547 I/GetoUiBench( 5283): CALL 9 write_file args=[path, content] lens={path=10, content=0}
+12-26 10:08:39.547 I/GetoUiBench( 5283): RESULT 9 write_file ok=true text=Saved index.html (0 characters).
+12-26 10:08:44.208 I/GetoPerf( 5283): GEN device=HTP0 tokens=207 ttftMs=363.4 decodeTps=48.02 totalMs=4653.4
+12-26 10:08:44.209 I/GetoUiBench( 5283): ROUND 9 reason=done ms=4662 chars=961 device=HTP0 tokens=207 ttftMs=363.4 decodeTps=48.02 totalMs=4653.4 replyChars=0
+12-26 10:08:44.210 I/GetoUiBench( 5283): DONE model=lfm3-htp0-reason task=26 ms=60616 rounds=9 calls=9 files=1 reply=
+12-26 10:08:44.210 I/GetoUiBench( 5283): FILES index.html 0 bytes
+12-26 10:08:44.215 I/GetoUiBench( 5283): OUT /storage/emulated/0/Android/data/io.github.mrjones123.geto/files/uibench-out
+12-26 10:08:44.276 I/TestRunner( 5283): finished: run(io.github.mrjones123.geto.UiBenchTest)
+12-26 10:08:44.277 I/TestRunner( 5283): run finished: 1 tests, 0 failed, 0 ignored
+12-26 10:08:44.286 I/AndroidRuntime( 5267): VM exiting with result code 0.
+12-26 10:09:17.992 D/AndroidRuntime( 6403): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 10:09:17.995 I/AndroidRuntime( 6403): Using default boot image
+12-26 10:09:17.995 I/AndroidRuntime( 6403): Leaving lock profiling enabled
+12-26 10:09:18.053 D/AndroidRuntime( 6403): Calling main entry com.android.commands.am.Am
+12-26 10:09:18.278 I/TestRunner( 6416): run started: 1 tests
+12-26 10:09:18.278 I/TestRunner( 6416): started: run(io.github.mrjones123.geto.EvalTest)
+12-26 10:09:20.297 I/GetoPerf( 6416): GEN device=HTP0 tokens=34 ttftMs=142.6 decodeTps=49.03 totalMs=815.6
+12-26 10:09:22.799 I/GetoPerf( 6416): GEN device=HTP0 tokens=118 ttftMs=141.8 decodeTps=49.70 totalMs=2495.8
+12-26 10:09:24.298 I/GetoPerf( 6416): GEN device=HTP0 tokens=68 ttftMs=143.2 decodeTps=49.61 totalMs=1493.6
+12-26 10:09:24.783 I/AndroidRuntime( 5099): VM exiting with result code 0, cleanup skipped.
+12-26 10:09:26.654 I/GetoPerf( 6416): GEN device=HTP0 tokens=110 ttftMs=150.6 decodeTps=49.52 totalMs=2351.9
+12-26 10:09:29.391 I/GetoPerf( 6416): GEN device=HTP0 tokens=128 ttftMs=163.9 decodeTps=49.47 totalMs=2731.3
+12-26 10:09:30.274 I/GetoPerf( 6416): GEN device=HTP0 tokens=36 ttftMs=158.0 decodeTps=48.64 totalMs=877.6
+12-26 10:09:32.573 I/GetoPerf( 6416): GEN device=HTP0 tokens=106 ttftMs=167.3 decodeTps=49.37 totalMs=2294.0
+12-26 10:09:53.620 I/GetoPerf( 6416): GEN device=HTP0 tokens=1024 ttftMs=160.9 decodeTps=48.99 totalMs=21041.1
+12-26 10:10:14.776 I/GetoPerf( 6416): GEN device=HTP0 tokens=1024 ttftMs=172.3 decodeTps=48.77 totalMs=21148.9
+12-26 10:10:20.712 I/GetoPerf( 6416): GEN device=HTP0 tokens=283 ttftMs=176.5 decodeTps=49.05 totalMs=5925.9
+12-26 10:10:22.646 I/GetoPerf( 6416): GEN device=HTP0 tokens=86 ttftMs=177.9 decodeTps=48.59 totalMs=1927.3
+12-26 10:10:23.551 I/GetoPerf( 6416): GEN device=HTP0 tokens=35 ttftMs=188.8 decodeTps=47.79 totalMs=900.2
+12-26 10:10:28.691 I/GetoPerf( 6416): GEN device=HTP0 tokens=242 ttftMs=196.2 decodeTps=48.80 totalMs=5134.7
+12-26 10:10:31.453 I/GetoPerf( 6416): GEN device=HTP0 tokens=125 ttftMs=206.7 decodeTps=48.62 totalMs=2757.0
+12-26 10:10:35.032 I/GetoPerf( 6416): GEN device=HTP0 tokens=167 ttftMs=180.0 decodeTps=48.94 totalMs=3572.0
+12-26 10:10:37.102 I/GetoPerf( 6416): GEN device=HTP0 tokens=92 ttftMs=193.1 decodeTps=48.61 totalMs=2065.0
+12-26 10:10:40.041 I/GetoPerf( 6416): GEN device=HTP0 tokens=134 ttftMs=197.0 decodeTps=48.58 totalMs=2934.6
+12-26 10:10:43.534 I/GetoPerf( 6416): GEN device=HTP0 tokens=160 ttftMs=205.5 decodeTps=48.49 totalMs=3484.5
+12-26 10:10:47.578 I/GetoPerf( 6416): GEN device=HTP0 tokens=185 ttftMs=250.1 decodeTps=48.57 totalMs=4038.8
+12-26 10:10:49.884 I/GetoPerf( 6416): GEN device=HTP0 tokens=104 ttftMs=180.0 decodeTps=48.59 totalMs=2299.7
+12-26 10:10:50.832 I/GetoPerf( 6416): GEN device=HTP0 tokens=37 ttftMs=190.1 decodeTps=47.81 totalMs=943.1
+12-26 10:10:52.423 I/GetoPerf( 6416): GEN device=HTP0 tokens=69 ttftMs=184.0 decodeTps=48.51 totalMs=1585.7
+12-26 10:10:55.693 I/GetoPerf( 6416): GEN device=HTP0 tokens=142 ttftMs=245.5 decodeTps=48.33 totalMs=3163.2
+12-26 10:11:01.204 I/GetoPerf( 6416): GEN device=HTP0 tokens=254 ttftMs=265.3 decodeTps=48.28 totalMs=5505.2
+12-26 10:11:22.755 I/GetoPerf( 6416): GEN device=HTP0 tokens=1024 ttftMs=278.7 decodeTps=48.10 totalMs=21546.1
+12-26 10:11:25.844 I/GetoPerf( 6416): GEN device=HTP0 tokens=142 ttftMs=182.2 decodeTps=48.65 totalMs=3080.6
+12-26 10:11:27.412 I/GetoPerf( 6416): GEN device=HTP0 tokens=67 ttftMs=195.3 decodeTps=48.30 totalMs=1561.8
+12-26 10:11:29.339 I/GetoPerf( 6416): GEN device=HTP0 tokens=85 ttftMs=184.4 decodeTps=48.37 totalMs=1921.1
+12-26 10:11:29.409 I/TestRunner( 6416): finished: run(io.github.mrjones123.geto.EvalTest)
+12-26 10:11:29.412 I/TestRunner( 6416): run finished: 1 tests, 0 failed, 0 ignored
+12-26 10:11:29.417 I/AndroidRuntime( 6403): VM exiting with result code 0.
+12-26 10:11:43.349 D/AndroidRuntime( 7301): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 10:11:43.352 I/AndroidRuntime( 7301): Using default boot image
+12-26 10:11:43.352 I/AndroidRuntime( 7301): Leaving lock profiling enabled
+12-26 10:11:43.409 D/AndroidRuntime( 7301): Calling main entry com.android.commands.am.Am
+12-26 10:11:43.639 I/TestRunner( 7319): run started: 1 tests
+12-26 10:11:43.639 I/TestRunner( 7319): started: run(io.github.mrjones123.geto.EvalTest)
+12-26 10:12:04.339 I/GetoPerf( 7319): GEN device=CPU tokens=84 ttftMs=6433.2 decodeTps=6.54 totalMs=19115.6
+12-26 10:12:30.459 I/GetoPerf( 7319): GEN device=CPU tokens=151 ttftMs=6823.0 decodeTps=7.78 totalMs=26113.5
+12-26 10:13:12.623 I/GetoPerf( 7319): GEN device=CPU tokens=332 ttftMs=6402.8 decodeTps=9.26 totalMs=42159.1
+12-26 10:13:32.702 I/GetoPerf( 7319): GEN device=CPU tokens=121 ttftMs=7208.9 decodeTps=9.33 totalMs=20068.3
+12-26 10:13:51.737 I/GetoPerf( 7319): GEN device=CPU tokens=104 ttftMs=7831.9 decodeTps=9.20 totalMs=19023.1
+12-26 10:13:51.863 I/TestRunner( 7319): finished: run(io.github.mrjones123.geto.EvalTest)
+12-26 10:13:51.864 I/TestRunner( 7319): run finished: 1 tests, 0 failed, 0 ignored
+12-26 10:13:51.868 I/AndroidRuntime( 7301): VM exiting with result code 0.
+12-26 10:14:08.369 D/AndroidRuntime(15829): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 10:14:08.375 I/AndroidRuntime(15829): Using default boot image
+12-26 10:14:08.375 I/AndroidRuntime(15829): Leaving lock profiling enabled
+12-26 10:14:08.433 D/AndroidRuntime(15829): Calling main entry com.android.commands.am.Am
+12-26 10:14:08.664 I/TestRunner(15842): run started: 1 tests
+12-26 10:14:08.665 I/TestRunner(15842): started: run(io.github.mrjones123.geto.EvalTest)
+12-26 10:14:13.449 I/GetoPerf(15842): GEN device=HTP0 tokens=169 ttftMs=142.9 decodeTps=49.86 totalMs=3512.1
+12-26 10:14:34.478 I/GetoPerf(15842): GEN device=HTP0 tokens=1024 ttftMs=155.7 decodeTps=49.03 totalMs=21019.8
+12-26 10:14:45.921 I/GetoPerf(15842): GEN device=HTP0 tokens=553 ttftMs=169.8 decodeTps=48.99 totalMs=11436.8
+12-26 10:14:45.982 I/TestRunner(15842): finished: run(io.github.mrjones123.geto.EvalTest)
+12-26 10:14:45.984 I/TestRunner(15842): run finished: 1 tests, 0 failed, 0 ignored
+12-26 10:14:45.990 I/AndroidRuntime(15829): VM exiting with result code 0.
+12-26 10:14:56.541 D/AndroidRuntime(16403): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 10:14:56.544 I/AndroidRuntime(16403): Using default boot image
+12-26 10:14:56.544 I/AndroidRuntime(16403): Leaving lock profiling enabled
+12-26 10:14:56.601 D/AndroidRuntime(16403): Calling main entry com.android.commands.am.Am
+12-26 10:14:56.828 I/TestRunner(16416): run started: 1 tests
+12-26 10:14:56.829 I/TestRunner(16416): started: run(io.github.mrjones123.geto.UiBenchTest)
+12-26 10:14:58.455 I/GetoUiBench(16416): LOAD model=lfm3-cpu-4096 ms=1586 ctx=16384 threads=6 device=CPU
+12-26 10:15:42.577 I/GetoPerf(16416): GEN device=CPU tokens=341 ttftMs=7356.7 decodeTps=9.25 totalMs=44110.9
+12-26 10:15:42.583 I/GetoUiBench(16416): ROUND 1 reason=tool_call ms=44126 chars=1490 device=CPU tokens=341 ttftMs=7356.7 decodeTps=9.25 totalMs=44110.9 call=list_files()
+12-26 10:15:42.583 I/GetoUiBench(16416): CALL 1 list_files args=[] lens={}
+12-26 10:15:42.585 I/GetoUiBench(16416): RESULT 1 list_files ok=true text=The folder "project" is empty.
+12-26 10:18:50.423 I/GetoPerf(16416): GEN device=CPU tokens=1595 ttftMs=7671.3 decodeTps=8.85 totalMs=187828.9
+12-26 10:18:50.427 I/GetoUiBench(16416): ROUND 2 reason=tool_call ms=187844 chars=5679 device=CPU tokens=1595 ttftMs=7671.3 decodeTps=8.85 totalMs=187828.9 call=write_file(path=index.html, content=<!DOCTYPE html> <html lang="en"> <head>   <meta charset="UTF-8">   <meta name="viewport" content="width=device-width, initial-scale=1.0">   )
+12-26 10:18:50.427 I/GetoUiBench(16416): CALL 2 write_file args=[path, content] lens={path=10, content=3699}
+12-26 10:18:50.428 I/GetoUiBench(16416): RESULT 2 write_file ok=true text=Saved index.html (3699 characters).
+12-26 10:20:09.403 I/GetoPerf(16416): GEN device=CPU tokens=522 ttftMs=16928.0 decodeTps=8.40 totalMs=78965.5
+12-26 10:20:09.406 I/GetoUiBench(16416): ROUND 3 reason=tool_call ms=78979 chars=1437 device=CPU tokens=522 ttftMs=16928.0 decodeTps=8.40 totalMs=78965.5 call=write_file(path=styles.css, content=/* CopperPan Bistro - Styles */ body {   font-family: 'Segoe UI', Tahoma, Geneva, sans-serif;   margin: 0;   padding: 0;   color: #333;   li)
+12-26 10:20:09.406 I/GetoUiBench(16416): CALL 3 write_file args=[path, content] lens={path=10, content=1238}
+12-26 10:20:09.406 I/GetoUiBench(16416): RESULT 3 write_file ok=true text=Saved styles.css (1238 characters).
+12-26 10:20:50.982 I/GetoPerf(16416): GEN device=CPU tokens=163 ttftMs=21284.1 decodeTps=7.99 totalMs=41562.3
+12-26 10:20:50.983 I/GetoUiBench(16416): ROUND 4 reason=tool_call ms=41577 chars=793 device=CPU tokens=163 ttftMs=21284.1 decodeTps=7.99 totalMs=41562.3 call=write_file(path=app.js, content=// CopperPan Bistro - Simple client-side JS document.addEventListener('DOMContentLoaded', function() {   // Private dining inquiry form subm)
+12-26 10:20:50.983 I/GetoUiBench(16416): CALL 4 write_file args=[path, content] lens={path=6, content=551}
+12-26 10:20:50.984 I/GetoUiBench(16416): RESULT 4 write_file ok=true text=Saved app.js (551 characters).
+12-26 10:21:24.372 I/GetoPerf(16416): GEN device=CPU tokens=79 ttftMs=22534.1 decodeTps=7.19 totalMs=33377.0
+12-26 10:21:24.374 I/GetoUiBench(16416): ROUND 5 reason=tool_call ms=33390 chars=372 device=CPU tokens=79 ttftMs=22534.1 decodeTps=7.19 totalMs=33377.0 call=preview(path=index.html)
+12-26 10:21:24.374 I/GetoUiBench(16416): CALL 5 preview args=[path] lens={path=10}
+12-26 10:21:24.375 I/GetoUiBench(16416): RESULT 5 preview ok=true text=Showing index.html to the user at http://127.0.0.1:38783/index.html. Later saves in the folder reload the page by themselves.
+12-26 10:23:06.701 I/GetoPerf(16416): GEN device=CPU tokens=610 ttftMs=23160.4 decodeTps=7.69 totalMs=102313.4
+12-26 10:23:06.702 I/GetoUiBench(16416): ROUND 5 reason=done ms=102328 chars=2490 device=CPU tokens=610 ttftMs=23160.4 decodeTps=7.69 totalMs=102313.4 replyChars=1344
+12-26 10:23:06.703 I/GetoUiBench(16416): DONE model=lfm3-cpu-4096 task=26 ms=488244 rounds=5 calls=5 files=3 reply=The **CopperPan Bistro** website is built and ready. I created three files in the project folder:  - **`index.html`** – full HTML structure with all sections:   - Header (brand name & vibe)   - Chef s
+12-26 10:23:06.703 I/GetoUiBench(16416): FILES app.js 551 bytes | index.html 3722 bytes | styles.css 1238 bytes
+12-26 10:23:06.710 I/GetoUiBench(16416): OUT /storage/emulated/0/Android/data/io.github.mrjones123.geto/files/uibench-out
+12-26 10:23:06.848 I/TestRunner(16416): finished: run(io.github.mrjones123.geto.UiBenchTest)
+12-26 10:23:06.849 I/TestRunner(16416): run finished: 1 tests, 0 failed, 0 ignored
+12-26 10:23:06.855 I/AndroidRuntime(16403): VM exiting with result code 0.

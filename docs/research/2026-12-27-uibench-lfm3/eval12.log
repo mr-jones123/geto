@@ -1,0 +1,102 @@
+12-26 10:09:17.992 D/AndroidRuntime( 6403): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 10:09:17.995 I/AndroidRuntime( 6403): Using default boot image
+12-26 10:09:17.995 I/AndroidRuntime( 6403): Leaving lock profiling enabled
+12-26 10:09:18.053 D/AndroidRuntime( 6403): Calling main entry com.android.commands.am.Am
+12-26 10:09:18.278 I/TestRunner( 6416): run started: 1 tests
+12-26 10:09:18.278 I/TestRunner( 6416): started: run(io.github.mrjones123.geto.EvalTest)
+12-26 10:09:20.297 I/GetoPerf( 6416): GEN device=HTP0 tokens=34 ttftMs=142.6 decodeTps=49.03 totalMs=815.6
+12-26 10:09:22.799 I/GetoPerf( 6416): GEN device=HTP0 tokens=118 ttftMs=141.8 decodeTps=49.70 totalMs=2495.8
+12-26 10:09:22.800 I/GetoEval( 6416): EVAL model=lfm3-htp0 run=0 task=list_01 pass=1 calls=1 ms=3326 callsList=[list_files{}] reply=The project folder contains the following files:  - `app.js` (18 bytes) - `index.html` (49 bytes) - `menu.html` (36 bytes) - `old.html` (10 bytes) - `site/` (directory) - `styles.css` (21 bytes)  Let me know if you'd like me to help with anything else!
+12-26 10:09:24.298 I/GetoPerf( 6416): GEN device=HTP0 tokens=68 ttftMs=143.2 decodeTps=49.61 totalMs=1493.6
+12-26 10:09:24.783 I/AndroidRuntime( 5099): VM exiting with result code 0, cleanup skipped.
+12-26 10:09:26.654 I/GetoPerf( 6416): GEN device=HTP0 tokens=110 ttftMs=150.6 decodeTps=49.52 totalMs=2351.9
+12-26 10:09:29.391 I/GetoPerf( 6416): GEN device=HTP0 tokens=128 ttftMs=163.9 decodeTps=49.47 totalMs=2731.3
+12-26 10:09:29.391 I/GetoEval( 6416): EVAL model=lfm3-htp0 run=0 task=list_02 pass=1 calls=2 ms=6590 callsList=[list_files{path=site};read_file{path=site/index.html, offset=1, limit=200}] reply=The `site` folder contains a single file: `index.html`. Its content is:  ```html <h1>Site</h1> ```  That's all there is currently. Let me know if you'd like me to help further!
+12-26 10:09:30.274 I/GetoPerf( 6416): GEN device=HTP0 tokens=36 ttftMs=158.0 decodeTps=48.64 totalMs=877.6
+12-26 10:09:32.573 I/GetoPerf( 6416): GEN device=HTP0 tokens=106 ttftMs=167.3 decodeTps=49.37 totalMs=2294.0
+12-26 10:09:32.573 I/GetoEval( 6416): EVAL model=lfm3-htp0 run=0 task=read_01 pass=1 calls=1 ms=3179 callsList=[read_file{path=index.html}] reply=Here's the content of `index.html`:  ```html <h1>Hello</h1> <p class="intro">A small page.</p> ```  It's a simple HTML page with a heading and an intro paragraph. Let me know if you'd like me to do anything else with this file.
+12-26 10:09:53.620 I/GetoPerf( 6416): GEN device=HTP0 tokens=1024 ttftMs=160.9 decodeTps=48.99 totalMs=21041.1
+12-26 10:09:53.621 I/GetoEval( 6416): EVAL model=lfm3-htp0 run=0 task=read_02 pass=0 calls=0 ms=21045 callsList=[] reply=
+12-26 10:10:14.776 I/GetoPerf( 6416): GEN device=HTP0 tokens=1024 ttftMs=172.3 decodeTps=48.77 totalMs=21148.9
+12-26 10:10:14.781 I/GetoEval( 6416): EVAL model=lfm3-htp0 run=0 task=write_01 pass=0 calls=0 ms=21153 callsList=[] reply=
+12-26 10:10:20.712 I/GetoPerf( 6416): GEN device=HTP0 tokens=283 ttftMs=176.5 decodeTps=49.05 totalMs=5925.9
+12-26 10:10:20.713 I/GetoEval( 6416): EVAL model=lfm3-htp0 run=0 task=write_02 pass=0 calls=0 ms=5929 callsList=[] reply=
+12-26 10:10:22.646 I/GetoPerf( 6416): GEN device=HTP0 tokens=86 ttftMs=177.9 decodeTps=48.59 totalMs=1927.3
+12-26 10:10:23.551 I/GetoPerf( 6416): GEN device=HTP0 tokens=35 ttftMs=188.8 decodeTps=47.79 totalMs=900.2
+12-26 10:10:28.691 I/GetoPerf( 6416): GEN device=HTP0 tokens=242 ttftMs=196.2 decodeTps=48.80 totalMs=5134.7
+12-26 10:10:31.453 I/GetoPerf( 6416): GEN device=HTP0 tokens=125 ttftMs=206.7 decodeTps=48.62 totalMs=2757.0
+12-26 10:10:31.455 I/GetoEval( 6416): EVAL model=lfm3-htp0 run=0 task=write_03 pass=1 calls=3 ms=10739 callsList=[list_files{};read_file{path=app.js};write_file{path=app.js, content=console.log("ready to the console");
+12-26 10:10:31.455 I/GetoEval( 6416): console.log("hi");
+12-26 10:10:31.455 I/GetoEval( 6416): }] reply=Done. I updated `app.js` to include:  ```javascript console.log("ready to the console"); ```  The file now contains: - `console.log("ready to the console."`  - The original line `console.log("hi");` remains.  Let me know if you want me to clean up the duplicate or anything else.
+12-26 10:10:35.032 I/GetoPerf( 6416): GEN device=HTP0 tokens=167 ttftMs=180.0 decodeTps=48.94 totalMs=3572.0
+12-26 10:10:37.102 I/GetoPerf( 6416): GEN device=HTP0 tokens=92 ttftMs=193.1 decodeTps=48.61 totalMs=2065.0
+12-26 10:10:40.041 I/GetoPerf( 6416): GEN device=HTP0 tokens=134 ttftMs=197.0 decodeTps=48.58 totalMs=2934.6
+12-26 10:10:43.534 I/GetoPerf( 6416): GEN device=HTP0 tokens=160 ttftMs=205.5 decodeTps=48.49 totalMs=3484.5
+12-26 10:10:47.578 I/GetoPerf( 6416): GEN device=HTP0 tokens=185 ttftMs=250.1 decodeTps=48.57 totalMs=4038.8
+12-26 10:10:47.579 I/GetoEval( 6416): EVAL model=lfm3-htp0 run=0 task=search_01 pass=1 calls=4 ms=16122 callsList=[search_files{query=coffee, path=/};list_files{};search_files{query=coffee};read_file{path=menu.html}] reply=The text "coffee" is found in **menu.html** (file `menu.html`). Specifically, in `menu.html`, line 1 contains:  ```html <ul><li>coffee</li><li>tea</li></ul> ```  So the word "coffee" appears on line 1 of `menu.html`.
+12-26 10:10:49.884 I/GetoPerf( 6416): GEN device=HTP0 tokens=104 ttftMs=180.0 decodeTps=48.59 totalMs=2299.7
+12-26 10:10:50.832 I/GetoPerf( 6416): GEN device=HTP0 tokens=37 ttftMs=190.1 decodeTps=47.81 totalMs=943.1
+12-26 10:10:50.833 I/GetoEval( 6416): EVAL model=lfm3-htp0 run=0 task=delete_01 pass=1 calls=1 ms=3250 callsList=[delete_file{path=old.html}] reply=Done — `old.html` has been deleted from the project folder.
+12-26 10:10:52.423 I/GetoPerf( 6416): GEN device=HTP0 tokens=69 ttftMs=184.0 decodeTps=48.51 totalMs=1585.7
+12-26 10:10:55.693 I/GetoPerf( 6416): GEN device=HTP0 tokens=142 ttftMs=245.5 decodeTps=48.33 totalMs=3163.2
+12-26 10:11:01.204 I/GetoPerf( 6416): GEN device=HTP0 tokens=254 ttftMs=265.3 decodeTps=48.28 totalMs=5505.2
+12-26 10:11:22.755 I/GetoPerf( 6416): GEN device=HTP0 tokens=1024 ttftMs=278.7 decodeTps=48.10 totalMs=21546.1
+12-26 10:11:22.758 I/GetoEval( 6416): EVAL model=lfm3-htp0 run=0 task=shell_01 pass=0 calls=3 ms=31922 callsList=[run_command{command=ls -la};list_files{path=site};read_file{path=site/index.html}] reply=
+12-26 10:11:25.844 I/GetoPerf( 6416): GEN device=HTP0 tokens=142 ttftMs=182.2 decodeTps=48.65 totalMs=3080.6
+12-26 10:11:27.412 I/GetoPerf( 6416): GEN device=HTP0 tokens=67 ttftMs=195.3 decodeTps=48.30 totalMs=1561.8
+12-26 10:11:27.412 I/GetoEval( 6416): EVAL model=lfm3-htp0 run=0 task=preview_01 pass=1 calls=1 ms=4651 callsList=[preview{path=index.html}] reply=The page is now showing in the app. Let me know if you'd like to make changes or need anything else!
+12-26 10:11:29.339 I/GetoPerf( 6416): GEN device=HTP0 tokens=85 ttftMs=184.4 decodeTps=48.37 totalMs=1921.1
+12-26 10:11:29.339 I/GetoEval( 6416): EVAL model=lfm3-htp0 run=0 task=none_01 pass=1 calls=0 ms=1924 callsList=[] reply=CSS stands for **Cascading Style Sheet Language** (or CSS). It's the standard programming language used for styling web documents, making it easier to write and style web pages.  Let me know if you need help with anything in your project folder!
+12-26 10:11:29.409 I/TestRunner( 6416): finished: run(io.github.mrjones123.geto.EvalTest)
+12-26 10:11:29.412 I/TestRunner( 6416): run finished: 1 tests, 0 failed, 0 ignored
+12-26 10:11:29.417 I/AndroidRuntime( 6403): VM exiting with result code 0.
+12-26 10:11:43.349 D/AndroidRuntime( 7301): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 10:11:43.352 I/AndroidRuntime( 7301): Using default boot image
+12-26 10:11:43.352 I/AndroidRuntime( 7301): Leaving lock profiling enabled
+12-26 10:11:43.409 D/AndroidRuntime( 7301): Calling main entry com.android.commands.am.Am
+12-26 10:11:43.639 I/TestRunner( 7319): run started: 1 tests
+12-26 10:11:43.639 I/TestRunner( 7319): started: run(io.github.mrjones123.geto.EvalTest)
+12-26 10:12:04.339 I/GetoPerf( 7319): GEN device=CPU tokens=84 ttftMs=6433.2 decodeTps=6.54 totalMs=19115.6
+12-26 10:12:30.459 I/GetoPerf( 7319): GEN device=CPU tokens=151 ttftMs=6823.0 decodeTps=7.78 totalMs=26113.5
+12-26 10:12:30.460 I/GetoEval( 7319): EVAL model=lfm3-cpu run=0 task=read_02 pass=1 calls=1 ms=45243 callsList=[read_file{path=app.js, offset=5, limit=11}] reply=The file `app.js` only contains 1 line, so there are no lines 5 to 15 to display. Here is the content of the file:  ``` [content of line 1] ```  Would you like me to show line 1, or help you with something else?
+12-26 10:13:12.623 I/GetoPerf( 7319): GEN device=CPU tokens=332 ttftMs=6402.8 decodeTps=9.26 totalMs=42159.1
+12-26 10:13:32.702 I/GetoPerf( 7319): GEN device=CPU tokens=121 ttftMs=7208.9 decodeTps=9.33 totalMs=20068.3
+12-26 10:13:51.737 I/GetoPerf( 7319): GEN device=CPU tokens=104 ttftMs=7831.9 decodeTps=9.20 totalMs=19023.1
+12-26 10:13:51.741 I/GetoEval( 7319): EVAL model=lfm3-cpu run=0 task=write_01 pass=1 calls=2 ms=81277 callsList=[write_file{path=index.html, content=<!DOCTYPE html>
+12-26 10:13:51.741 I/GetoEval( 7319): <html lang="en">
+12-26 10:13:51.741 I/GetoEval( 7319): <head>
+12-26 10:13:51.741 I/GetoEval( 7319):     <meta charset="UTF-8">
+12-26 10:13:51.741 I/GetoEval( 7319):     <title>Hello</title>
+12-26 10:13:51.741 I/GetoEval( 7319): </;preview{path=index.html}] reply=Done! I've created `index.html` with:  - A heading `<h1>Hello</h1>` - A paragraph inside a `<div class="hero">` element  You can view it at http://127.0.0.1:38065/index.html. Let me know if you'd like any changes!
+12-26 10:13:51.863 I/TestRunner( 7319): finished: run(io.github.mrjones123.geto.EvalTest)
+12-26 10:13:51.864 I/TestRunner( 7319): run finished: 1 tests, 0 failed, 0 ignored
+12-26 10:13:51.868 I/AndroidRuntime( 7301): VM exiting with result code 0.
+12-26 10:14:08.369 D/AndroidRuntime(15829): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 10:14:08.375 I/AndroidRuntime(15829): Using default boot image
+12-26 10:14:08.375 I/AndroidRuntime(15829): Leaving lock profiling enabled
+12-26 10:14:08.433 D/AndroidRuntime(15829): Calling main entry com.android.commands.am.Am
+12-26 10:14:08.664 I/TestRunner(15842): run started: 1 tests
+12-26 10:14:08.665 I/TestRunner(15842): started: run(io.github.mrjones123.geto.EvalTest)
+12-26 10:14:13.449 I/GetoPerf(15842): GEN device=HTP0 tokens=169 ttftMs=142.9 decodeTps=49.86 totalMs=3512.1
+12-26 10:14:34.478 I/GetoPerf(15842): GEN device=HTP0 tokens=1024 ttftMs=155.7 decodeTps=49.03 totalMs=21019.8
+12-26 10:14:34.480 I/GetoEval(15842): EVAL model=lfm3-htp0x run=0 task=read_02 pass=1 calls=1 ms=24550 callsList=[read_file{path=app.js, offset=5, limit=15}] reply=
+12-26 10:14:45.921 I/GetoPerf(15842): GEN device=HTP0 tokens=553 ttftMs=169.8 decodeTps=48.99 totalMs=11436.8
+12-26 10:14:45.922 I/GetoEval(15842): EVAL model=lfm3-htp0x run=1 task=read_02 pass=0 calls=0 ms=11441 callsList=[] reply=
+12-26 10:14:45.982 I/TestRunner(15842): finished: run(io.github.mrjones123.geto.EvalTest)
+12-26 10:14:45.984 I/TestRunner(15842): run finished: 1 tests, 0 failed, 0 ignored
+12-26 10:14:45.990 I/AndroidRuntime(15829): VM exiting with result code 0.
+12-26 10:14:56.541 D/AndroidRuntime(16403): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 10:14:56.544 I/AndroidRuntime(16403): Using default boot image
+12-26 10:14:56.544 I/AndroidRuntime(16403): Leaving lock profiling enabled
+12-26 10:14:56.601 D/AndroidRuntime(16403): Calling main entry com.android.commands.am.Am
+12-26 10:14:56.828 I/TestRunner(16416): run started: 1 tests
+12-26 10:14:56.829 I/TestRunner(16416): started: run(io.github.mrjones123.geto.UiBenchTest)
+12-26 10:15:42.577 I/GetoPerf(16416): GEN device=CPU tokens=341 ttftMs=7356.7 decodeTps=9.25 totalMs=44110.9
+12-26 10:18:50.423 I/GetoPerf(16416): GEN device=CPU tokens=1595 ttftMs=7671.3 decodeTps=8.85 totalMs=187828.9
+12-26 10:20:09.403 I/GetoPerf(16416): GEN device=CPU tokens=522 ttftMs=16928.0 decodeTps=8.40 totalMs=78965.5
+12-26 10:20:50.982 I/GetoPerf(16416): GEN device=CPU tokens=163 ttftMs=21284.1 decodeTps=7.99 totalMs=41562.3
+12-26 10:21:24.372 I/GetoPerf(16416): GEN device=CPU tokens=79 ttftMs=22534.1 decodeTps=7.19 totalMs=33377.0
+12-26 10:23:06.701 I/GetoPerf(16416): GEN device=CPU tokens=610 ttftMs=23160.4 decodeTps=7.69 totalMs=102313.4
+12-26 10:23:06.848 I/TestRunner(16416): finished: run(io.github.mrjones123.geto.UiBenchTest)
+12-26 10:23:06.849 I/TestRunner(16416): run finished: 1 tests, 0 failed, 0 ignored
+12-26 10:23:06.855 I/AndroidRuntime(16403): VM exiting with result code 0.
