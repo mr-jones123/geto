@@ -36,11 +36,19 @@ data class GenStats(
 }
 
 /** The GGUF model, through llama.cpp's C API and whichever ggml backends are packaged. */
+interface RoutedLlm : Llm {
+    var device: String?
+    var gpuLayers: Int
+    var draftPath: String?
+    val lastStats: GenStats?
+    fun devices(): List<String>
+}
+
 class NativeLlama(
     private val libDir: String,
     private val contextTokens: Int = 4096,
     private val threads: Int = 4,
-) : Llm {
+) : RoutedLlm {
     private var handle: Long = 0L
 
     init {
@@ -48,7 +56,7 @@ class NativeLlama(
     }
 
     /** Layers to offload to the device below; 0 keeps everything on the CPU. */
-    var gpuLayers: Int = 0
+    override var gpuLayers: Int = 0
 
     /**
      * Where the model runs. Null or "CPU" keeps everything on the CPU (so [gpuLayers] is 0).
@@ -58,10 +66,10 @@ class NativeLlama(
      * model follows the target: on the CPU when the target is, hybrid with a hybrid target,
      * and pinned to the same device when the target is.
      */
-    var device: String? = null
+    override var device: String? = null
 
     /** A DFlash2 draft GGUF attached for speculative decoding, or null for plain decoding. */
-    var draftPath: String? = null
+    override var draftPath: String? = null
 
     /** Greedy argmax sampling instead of the default sampler; lookahead verification uses it. */
     var greedy: Boolean = false
@@ -91,13 +99,13 @@ class NativeLlama(
         private set
 
     /** What the last [generate] cost. */
-    var lastStats: GenStats? = null
+    override var lastStats: GenStats? = null
         private set
 
     override val isLoaded: Boolean get() = handle != 0L
 
     /** The devices this build registered, as name:kind pairs, e.g. CPU:cpu,HTP0:gpu. */
-    fun devices(): List<String> = nativeDevices().split(',').filter { it.isNotEmpty() }
+    override fun devices(): List<String> = nativeDevices().split(',').filter { it.isNotEmpty() }
 
     override suspend fun load(path: String) {
         withContext(generationLane) {

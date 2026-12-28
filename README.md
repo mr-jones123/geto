@@ -31,7 +31,9 @@ Native libraries are prebuilt and committed in `app/src/main/jniLibs/arm64-v8a` 
 
 That script rebuilds llama.cpp from the submodule and recompiles `geto_jni.cpp`; for a JNI-only change, compile just `libgeto.so` against the existing `pkg` in the work dir (see `docs/reference.md`, "Build").
 
-On the phone: pick a GGUF, pick a folder under Documents or Download, and ask it for a task (build a page, fix a file, run a command). If a DFlash2 draft GGUF sits next to the model with the same base name (`Nanbeige4.3-3B-Q4_K_M.gguf` + `Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf`), it is attached automatically and the device chip reads `<device> + DFlash2`. The device chip cycles `CPU -> Hybrid -> GPUOpenCL -> HTP0`. `Hybrid` pins no device, so llama.cpp schedules across every offload backend at once (`GPUOpenCL` and `HTP0` here); plain `Hybrid` crashes in `ggml-opencl`, so pin a device. See `docs/research/README.md`.
+On the phone, tap **Pick a model** to import a GGUF or download from Hugging Face. Tap **Pick folder** to choose a project under Documents or Download. Type a task or try one of the Orbit shortcuts. Geto shows each proposed Termux command for approval.
+
+The bottom-right menu selects **Auto** or a specific backend. The model menu shows an attached DFlash2 draft when active. Avoid manual Hybrid: plain Hybrid crashed in `ggml-opencl` on tested hardware. See [research](docs/research/README.md).
 
 ## Measured numbers
 

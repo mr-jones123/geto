@@ -111,8 +111,8 @@ object RichContent {
               * { box-sizing: border-box; }
               body {
                 margin: 0; padding: 2px 0;
-                background: #FAF8F4; color: #1C1B19;
-                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                background: #090909; color: #FFFFFF;
+                font-family: ui-monospace, "SF Mono", Menlo, monospace;
                 font-size: 14px; line-height: 1.5;
               }
               .prose { margin: 4px 0; white-space: pre-wrap; word-wrap: break-word; }
@@ -123,27 +123,27 @@ object RichContent {
               }
               .math-block {
                 margin: 8px 0; padding: 10px 12px;
-                background: #F3EFE8; border-radius: 10px;
-                border-left: 3px solid #2F5D50;
+                background: #191919; border-radius: 10px;
+                border-left: 3px solid #FFFFFF;
                 font-family: Georgia, "Times New Roman", serif;
                 font-size: 15px; overflow-x: auto; text-align: center;
               }
               .frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 3px; }
-              .frac .num { border-bottom: 1px solid #1C1B19; padding: 0 3px 1px; line-height: 1.15; }
+              .frac .num { border-bottom: 1px solid #FFFFFF; padding: 0 3px 1px; line-height: 1.15; }
               .frac .den { padding: 1px 3px 0; line-height: 1.15; }
               .sqrt { display: inline-flex; align-items: baseline; }
-              .sqrt-body { border-top: 1px solid #1C1B19; padding: 0 2px; }
+              .sqrt-body { border-top: 1px solid #FFFFFF; padding: 0 2px; }
               .math-op { font-style: normal; padding: 0 2px; }
               .math-rm { font-style: normal; }
               .math-bf { font-style: normal; font-weight: 700; }
               .diagram {
                 margin: 8px 0; padding: 10px;
-                background: #FFFFFF; border: 1px solid #E2DDD4; border-radius: 12px;
+                background: #191919; border: 1px solid #383838; border-radius: 12px;
                 overflow-x: auto; text-align: center;
               }
               .diagram svg { max-width: 100%; height: auto; display: inline-block; }
               pre.mermaid-fallback {
-                margin: 0; text-align: left; font-size: 12px;
+                margin: 0; text-align: left; font-size: 12px; color: #ABABAB;
                 font-family: ui-monospace, monospace; white-space: pre-wrap;
               }
             </style>
@@ -333,7 +333,7 @@ object RichContent {
 
         return buildString {
             append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 $width $height\" width=\"$width\" height=\"$height\">")
-            append("<defs><marker id=\"arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\"><path d=\"M 0 0 L 10 5 L 0 10 z\" fill=\"#2F5D50\"/></marker></defs>")
+            append("<defs><marker id=\"arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\"><path d=\"M 0 0 L 10 5 L 0 10 z\" fill=\"#FFFFFF\"/></marker></defs>")
             for (e in edges) {
                 val (x1, y1) = coords[e.from] ?: continue
                 val (x2, y2) = coords[e.to] ?: continue
@@ -341,17 +341,17 @@ object RichContent {
                 val sy = if (horizontal) y1 + boxH / 2 else y1 + boxH
                 val ex = if (horizontal) x2 else x2 + boxW / 2
                 val ey = if (horizontal) y2 + boxH / 2 else y2
-                append("<line x1=\"$sx\" y1=\"$sy\" x2=\"$ex\" y2=\"$ey\" stroke=\"#2F5D50\" stroke-width=\"2\" marker-end=\"url(#arrow)\"/>")
+                append("<line x1=\"$sx\" y1=\"$sy\" x2=\"$ex\" y2=\"$ey\" stroke=\"#ABABAB\" stroke-width=\"1.8\" marker-end=\"url(#arrow)\"/>")
                 if (e.label.isNotEmpty()) {
                     val mx = (sx + ex) / 2
                     val my = (sy + ey) / 2 - 4
-                    append("<text x=\"$mx\" y=\"$my\" text-anchor=\"middle\" font-size=\"11\" fill=\"#5C5A55\">${escapeHtml(e.label)}</text>")
+                    append("<text x=\"$mx\" y=\"$my\" text-anchor=\"middle\" font-size=\"11\" fill=\"#ABABAB\">${escapeHtml(e.label)}</text>")
                 }
             }
             for ((id, label) in labels) {
                 val (x, y) = coords[id] ?: continue
-                append("<rect x=\"$x\" y=\"$y\" width=\"$boxW\" height=\"$boxH\" rx=\"8\" fill=\"#D7E8E0\" stroke=\"#2F5D50\" stroke-width=\"1.5\"/>")
-                append("<text x=\"${x + boxW / 2}\" y=\"${y + boxH / 2 + 4}\" text-anchor=\"middle\" font-size=\"12\" fill=\"#0E2A22\">${escapeHtml(label.take(22))}</text>")
+                append("<rect x=\"$x\" y=\"$y\" width=\"$boxW\" height=\"$boxH\" rx=\"8\" fill=\"#090909\" stroke=\"#FFFFFF\" stroke-width=\"1.4\"/>")
+                append("<text x=\"${x + boxW / 2}\" y=\"${y + boxH / 2 + 4}\" text-anchor=\"middle\" font-size=\"12\" fill=\"#FFFFFF\">${escapeHtml(label.take(22))}</text>")
             }
             append("</svg>")
         }
@@ -388,19 +388,19 @@ object RichContent {
 
         return buildString {
             append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 $width $height\" width=\"$width\" height=\"$height\">")
-            append("<defs><marker id=\"sarrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M 0 0 L 10 5 L 0 10 z\" fill=\"#2F5D50\"/></marker></defs>")
+            append("<defs><marker id=\"sarrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M 0 0 L 10 5 L 0 10 z\" fill=\"#FFFFFF\"/></marker></defs>")
             for (name in list) {
                 val x = cx[name] ?: continue
-                append("<line x1=\"$x\" y1=\"${pad + topH}\" x2=\"$x\" y2=\"${height - pad}\" stroke=\"#B8B4AC\" stroke-dasharray=\"4,4\"/>")
-                append("<rect x=\"${x - 48}\" y=\"$pad\" width=\"96\" height=\"$topH\" rx=\"6\" fill=\"#D7E8E0\" stroke=\"#2F5D50\"/>")
-                append("<text x=\"$x\" y=\"${pad + 21}\" text-anchor=\"middle\" font-size=\"12\" fill=\"#0E2A22\">${escapeHtml(name)}</text>")
+                append("<line x1=\"$x\" y1=\"${pad + topH}\" x2=\"$x\" y2=\"${height - pad}\" stroke=\"#383838\" stroke-dasharray=\"4,4\"/>")
+                append("<rect x=\"${x - 48}\" y=\"$pad\" width=\"96\" height=\"$topH\" rx=\"6\" fill=\"#090909\" stroke=\"#FFFFFF\"/>")
+                append("<text x=\"$x\" y=\"${pad + 21}\" text-anchor=\"middle\" font-size=\"12\" fill=\"#FFFFFF\">${escapeHtml(name)}</text>")
             }
             messages.forEachIndexed { idx, (from, to, msg) ->
                 val x1 = cx[from] ?: return@forEachIndexed
                 val x2 = cx[to] ?: return@forEachIndexed
                 val y = pad + topH + (idx + 1) * rowH
-                append("<line x1=\"$x1\" y1=\"$y\" x2=\"$x2\" y2=\"$y\" stroke=\"#2F5D50\" stroke-width=\"1.8\" marker-end=\"url(#sarrow)\"/>")
-                append("<text x=\"${(x1 + x2) / 2}\" y=\"${y - 6}\" text-anchor=\"middle\" font-size=\"11\" fill=\"#1C1B19\">${escapeHtml(msg.take(28))}</text>")
+                append("<line x1=\"$x1\" y1=\"$y\" x2=\"$x2\" y2=\"$y\" stroke=\"#ABABAB\" stroke-width=\"1.8\" marker-end=\"url(#sarrow)\"/>")
+                append("<text x=\"${(x1 + x2) / 2}\" y=\"${y - 6}\" text-anchor=\"middle\" font-size=\"11\" fill=\"#FFFFFF\">${escapeHtml(msg.take(28))}</text>")
             }
             append("</svg>")
         }

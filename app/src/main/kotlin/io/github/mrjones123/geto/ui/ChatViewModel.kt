@@ -22,10 +22,14 @@ import io.github.mrjones123.geto.agent.WriteFileTool
 import io.github.mrjones123.geto.hub.Hf
 import io.github.mrjones123.geto.hub.HfDownloader
 import io.github.mrjones123.geto.hub.HfFile
-import okhttp3.OkHttpClient
+import io.github.mrjones123.geto.llm.AUTO
 import io.github.mrjones123.geto.llm.DEVICE_CPU
-import io.github.mrjones123.geto.llm.DEVICE_HYBRID
+import io.github.mrjones123.geto.llm.DevicePressure
 import io.github.mrjones123.geto.llm.NativeLlama
+import io.github.mrjones123.geto.llm.PressureSource
+import io.github.mrjones123.geto.llm.RouteDecision
+import io.github.mrjones123.geto.llm.RoutedLlm
+import io.github.mrjones123.geto.llm.autoRoute
 import io.github.mrjones123.geto.llm.deviceOptions
 import io.github.mrjones123.geto.llm.findDraft
 import io.github.mrjones123.geto.preview.Preview
@@ -36,166 +40,201 @@ import io.github.mrjones123.geto.shell.LocalShell
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-enum class ChatRole { USER, ASSISTANT, TOOL }
-
-data class ChatMessage(val role: ChatRole, val text: String)
-
-data class ChatUiState(
-    val messages: List<ChatMessage> = emptyList(),
-    val streaming: String = "",
-    val busy: Boolean = false,
-    val pendingApproval: ToolCall? = null,
-    val previewUrl: String? = null,
-    val modelName: String? = null,
-    val loadingModel: Boolean = false,
-    val folderName: String? = null,
-    val notice: String? = null,
-    val hubOpen: Boolean = false,
-    val hubRepo: String = "",
-    val hubBusy: Boolean = false,
-    val hubFiles: List<HfFile> = emptyList(),
-    val hubError: String? = null,
-    val hubProgress: HfProgress? = null,
-    val device: String = DEVICE_CPU,
-    val devices: List<String> = emptyList(),
-    val draftName: String? = null,
-    val perf: String? = null,
-    val localModels: List<File> = emptyList(),
-    val lookaheadEnabled: Boolean = false,
-)
-
-data class HfProgress(val path: String, val bytes: Long, val total: Long)
-
 /** Everything the one screen needs, wired by hand. */
-class ChatViewModel(application: Application) : AndroidViewModel(application) {
+class ChatViewModel @JvmOverloads constructor(
+    application: Application,
+    private val pressure: PressureSource = DevicePressure(application),
+    /** How often Auto re-reads thermal and memory. */
+    private val pressureIntervalMs: Long = 5_000L,
+    backend: RoutedLlm? = null,
+) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("geto", Context.MODE_PRIVATE)
-    private val llm = NativeLlama(application.applicationInfo.nativeLibraryDir)
-    private val shell = LocalShell(application.applicationInfo.nativeLibraryDir, File(application.filesDir, "bin"))
-    private val modelsDir = File(application.filesDir, "models")
+    private val llm = backend ?: NativeLlama(application.applicationInfo.nativeLibraryDir)
+
+    private val shell = LocalShell(
+        nativeLibDir = application.applicationInfo.nativeLibraryDir,
+        binDir = File(application.filesDir, "bin"),
+    )
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
+    private val modelsDir = File(application.filesDir, "models")
     private val downloads = HfDownloader(http, modelsDir)
     private val history = mutableListOf<Message>()
     private var project: Project? = null
     private var preview: Preview? = null
     private var approval: CompletableDeferred<Boolean>? = null
     private var previewJob: Job? = null
+    private val loadLock = Mutex()
+    private var loadToken = 0
+    private var pressureJob: Job? = null
+    private var draftFile: File? = null
+    private var deferredModel: String? = null
 
     private val _state = MutableStateFlow(ChatUiState())
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
 
     init {
-        val available = deviceOptions(llm.devices().map { it.substringBefore(':') })
-        val wanted = prefs.getString(KEY_DEVICE, null) ?: DEVICE_CPU
-        val chosen = if (wanted in available) wanted else DEVICE_CPU
-        applyDevice(chosen)
-        val savedLookahead = prefs.getBoolean(KEY_LOOKAHEAD, false)
-        applyLookahead(savedLookahead)
-        _state.update { it.copy(device = chosen, devices = available, localModels = listLocalModels(), lookaheadEnabled = savedLookahead) }
-        val savedFolder = prefs.getString(KEY_FOLDER, null)?.let { runCatching { Uri.parse(it) }.getOrNull() }
-        if (savedFolder != null) {
-            openFolder(savedFolder)
+        val available = deviceOptions(registeredDevices())
+        val saved = prefs.getString(KEY_MODE, null) ?: prefs.getString(KEY_DEVICE, null)
+        val chosen = when {
+            saved == AUTO -> AUTO
+            saved != null && saved in available -> saved
+            else -> AUTO
         }
-        if (project == null) {
-            openDefaultWorkspace()
+        val lookahead = prefs.getBoolean(KEY_LOOKAHEAD, false)
+        applyLookahead(lookahead)
+        _state.update {
+            it.copy(
+                mode = chosen,
+                devices = available,
+                localModels = listLocalModels(),
+                lookaheadEnabled = lookahead,
+            )
         }
+        if (chosen != AUTO) _state.update { it.copy(device = chosen) }
+        val savedFolder = prefs.getString(KEY_FOLDER, null)?.let { s ->
+            runCatching { Uri.parse(s) }.getOrNull()
+        }
+        if (savedFolder != null) openFolder(savedFolder)
+        if (project == null) openDefaultProject()
         val savedModel = prefs.getString(KEY_MODEL, null)
         if (savedModel != null && File(savedModel).isFile) loadModel(savedModel)
+        pressureJob = viewModelScope.launch { monitorPressure() }
     }
 
     private fun listLocalModels(): List<File> =
-        modelsDir.listFiles()?.filter { it.isFile && it.name.endsWith(".gguf", ignoreCase = true) }?.sortedBy { it.name }.orEmpty()
-
-    private fun openDefaultWorkspace() {
-        val dir = File(getApplication<Application>().filesDir, "projects/default").apply { mkdirs() }
-        val opened = DirectoryProject(dir)
-        project = opened
-        preview?.close()
-        val next = Preview(opened)
-        preview = next
-        previewJob?.cancel()
-        previewJob = viewModelScope.launch {
-            next.url.collect { url -> _state.update { it.copy(previewUrl = url) } }
-        }
-        _state.update { it.copy(folderName = "default") }
-    }
+        modelsDir.listFiles { f -> f.isFile && f.name.lowercase().endsWith(".gguf") }
+            ?.sortedBy { it.name.lowercase() }
+            ?: emptyList()
 
     private fun applyLookahead(enabled: Boolean) {
-        if (enabled) {
-            NativeLlama.setEnv("GETO_LOOKAHEAD_MIN_SUFFIX", "3")
-            llm.greedy = true
-            llm.lookaheadRows = 16
-            llm.lookaheadMode = "replay"
-        } else {
-            llm.greedy = false
-            llm.lookaheadRows = 0
+        if (llm is NativeLlama) {
+            llm.lookaheadRows = if (enabled) 16 else 0
+            llm.greedy = enabled
+            runCatching {
+                NativeLlama.setEnv("GETO_LOOKAHEAD_MIN_SUFFIX", if (enabled) "3" else "")
+            }
         }
     }
 
     fun toggleLookahead() {
-        val next = !_state.value.lookaheadEnabled
+        val state = _state.value
+        if (isLocked(state)) return
+        val next = !state.lookaheadEnabled
         prefs.edit().putBoolean(KEY_LOOKAHEAD, next).apply()
         applyLookahead(next)
         _state.update { it.copy(lookaheadEnabled = next) }
     }
 
-    fun selectLocalModel(file: File) {
-        if (!file.isFile) return
-        prefs.edit().putString(KEY_MODEL, file.absolutePath).apply()
-        _state.update { it.copy(hubOpen = false) }
-        loadModel(file.absolutePath)
+    private fun registeredDevices(): List<String> = llm.devices().map { it.substringBefore(':') }
+
+    private fun applyDevice(name: String, draft: Boolean) {
+        llm.device = name.takeUnless { it == DEVICE_CPU }
+        llm.gpuLayers = if (name == DEVICE_CPU) 0 else 99
+        llm.draftPath = if (draft) draftFile?.absolutePath else null
     }
 
-    fun saveAndPreviewHtml(html: String) {
-        val activeProject = project ?: return
-        val activePreview = preview ?: return
+    /** Loads [path] on [device], with the draft when [draft]. One load runs at a time; [loadToken] keeps the state about the newest one. */
+    private fun launchLoad(path: String, device: String, draft: Boolean) {
+        applyDevice(device, draft)
+        loadToken += 1
+        val token = loadToken
+        val draftName = if (draft) draftFile?.name else null
+        _state.update {
+            it.copy(loadingModel = true, notice = null, draftName = draftName, device = device, paused = false)
+        }
         viewModelScope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    activeProject.write("index.html", html)
+            val result = runCatching { loadLock.withLock { llm.load(path) } }
+            if (token != loadToken) return@launch
+            result.onSuccess {
+                _state.update {
+                    it.copy(
+                        loadingModel = false,
+                        device = device,
+                        draftName = draftName,
+                        modelName = File(path).name,
+                        localModels = listLocalModels(),
+                    )
                 }
-                activePreview.show("index.html")
             }.onFailure { e ->
-                _state.update { it.copy(notice = "Could not preview HTML: ${e.message}") }
+                _state.update {
+                    it.copy(
+                        loadingModel = false,
+                        modelName = null,
+                        draftName = null,
+                        notice = "Could not load the model: ${e.message}",
+                    )
+                }
             }
         }
     }
 
-    /** Sets the backend before the next load: CPU for no offload, anything else for all layers. */
-    private fun applyDevice(name: String) {
-        llm.device = when (name) {
-            DEVICE_CPU -> null
-            DEVICE_HYBRID -> DEVICE_HYBRID
-            else -> name
-        }
-        llm.gpuLayers = if (name == DEVICE_CPU) 0 else 99
-    }
-
-    /** Cycles through the registered devices and reloads the model on the new one. */
+    /** Cycles one step through Auto and every raw backend; an idle app applies the pick at once. */
     fun cycleDevice() {
         val state = _state.value
         if (state.devices.isEmpty()) return
-        val index = state.devices.indexOf(state.device)
-        val next = state.devices[(index + 1) % state.devices.size]
-        prefs.edit().putString(KEY_DEVICE, next).apply()
-        applyDevice(next)
-        _state.update { it.copy(device = next) }
-        val path = prefs.getString(KEY_MODEL, null)
-        if (llm.isLoaded && path != null && File(path).isFile) loadModel(path)
+        val choices = listOf(AUTO) + state.devices
+        val from = if (state.mode == AUTO) AUTO else state.device
+        val index = choices.indexOf(from).coerceAtLeast(0)
+        selectDevice(choices[(index + 1) % choices.size])
+    }
+
+    fun selectDevice(name: String) {
+        val state = _state.value
+        if (name != AUTO && name !in state.devices) return
+        if (isLocked(state) || state.paused) return
+        prefs.edit().putString(KEY_MODE, name).putString(KEY_DEVICE, name).apply()
+        _state.update { it.copy(mode = name) }
+        reconcile(retry = true)
+    }
+
+    private fun isLocked(state: ChatUiState) =
+        state.busy || state.loadingModel || state.pendingApproval != null || state.hubProgress != null
+
+    private fun decision(state: ChatUiState): RouteDecision {
+        if (state.mode != AUTO) return RouteDecision(state.mode, draftFile != null)
+        return autoRoute(state.devices, pressure.read(), state.paused, draftFile != null, state.device)
+    }
+
+    private fun reconcile(retry: Boolean = false) {
+        val state = _state.value
+        if (isLocked(state)) return
+        val next = decision(state)
+        _state.update { it.copy(paused = next.paused, routeNote = next.note) }
+        if (next.paused) return
+        val changed = state.device != next.device || (state.draftName != null) != next.draft
+        if (!llm.isLoaded) _state.update { it.copy(device = next.device) }
+        val path = deferredModel ?: prefs.getString(KEY_MODEL, null) ?: return
+        if (deferredModel == null && !(if (llm.isLoaded) changed else retry)) return
+        deferredModel = null
+        launchLoad(path, next.device, next.draft)
+    }
+
+    private suspend fun monitorPressure() {
+        while (viewModelScope.isActive) {
+            if (_state.value.mode == AUTO) reconcile()
+            delay(pressureIntervalMs)
+        }
     }
 
     fun pickModel(uri: Uri) {
+        if (isLocked(_state.value)) return
         val app = getApplication<Application>()
         viewModelScope.launch {
             _state.update { it.copy(loadingModel = true, notice = null) }
@@ -205,8 +244,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     require(name.lowercase().endsWith(".gguf")) {
                         "That is not a GGUF model file ($name). Pick a file ending in .gguf."
                     }
-                    val dir = File(app.filesDir, "models").apply { mkdirs() }
-                    val target = File(dir, name)
+                    modelsDir.mkdirs()
+                    val target = File(modelsDir, name)
                     app.contentResolver.openInputStream(uri)?.use { input ->
                         target.outputStream().use { output -> input.copyTo(output) }
                     } ?: error("Could not read the model file.")
@@ -222,23 +261,22 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun loadModel(path: String) {
-        val draft = findDraft(path)
-        llm.draftPath = draft?.absolutePath
-        // An attached draft follows the target device, hybrid included.
-        applyDevice(_state.value.device)
-        viewModelScope.launch {
-            _state.update { it.copy(loadingModel = true, notice = null, draftName = draft?.name) }
-            runCatching { llm.load(path) }
-                .onSuccess {
-                    _state.update { it.copy(loadingModel = false, modelName = File(path).name, localModels = listLocalModels()) }
-                }
-                .onFailure { e ->
-                    _state.update {
-                        it.copy(loadingModel = false, modelName = null, notice = "Could not load the model: ${e.message}")
-                    }
-                }
+    fun selectLocalModel(file: File) {
+        if (isLocked(_state.value)) return
+        if (!file.isFile) {
+            _state.update { it.copy(localModels = listLocalModels(), notice = "Model file not found: ${file.name}") }
+            return
         }
+        prefs.edit().putString(KEY_MODEL, file.absolutePath).apply()
+        _state.update { it.copy(hubOpen = false) }
+        loadModel(file.absolutePath)
+    }
+
+    private fun loadModel(path: String) {
+        draftFile = findDraft(path)
+        deferredModel = path
+        _state.update { it.copy(loadingModel = false, modelName = null) }
+        reconcile()
     }
 
     fun openHub() {
@@ -301,12 +339,21 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         openFolder(uri)
     }
 
+    private fun openDefaultProject() {
+        val dir = File(getApplication<Application>().filesDir, "projects/default").apply { mkdirs() }
+        attachProject(DirectoryProject(dir), "default")
+    }
+
     private fun openFolder(uri: Uri) {
         val opened = SafProject(getApplication(), uri)
         if (!opened.ready) {
-            _state.update { it.copy(notice = "That folder is not available any more. Pick it again.") }
+            _state.update { it.copy(notice = "That folder is not available any more. Using default workspace.") }
             return
         }
+        attachProject(opened, folderLabel(uri))
+    }
+
+    private fun attachProject(opened: Project, label: String) {
         project = opened
         preview?.close()
         val next = Preview(opened)
@@ -315,12 +362,34 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         previewJob = viewModelScope.launch {
             next.url.collect { url -> _state.update { it.copy(previewUrl = url) } }
         }
-        _state.update { it.copy(folderName = folderLabel(uri)) }
+        _state.update { it.copy(folderName = label) }
+    }
+
+    /** Saves an assistant-generated HTML block into index.html and opens live Preview. */
+    fun saveAndPreviewHtml(html: String) {
+        val activeProject = project ?: run {
+            openDefaultProject()
+            project ?: return
+        }
+        val activePreview = preview ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                activeProject.write("index.html", html)
+                activePreview.show("index.html")
+            }.onFailure { e ->
+                _state.update { it.copy(notice = "Could not preview HTML: ${e.message}") }
+            }
+        }
     }
 
     fun send(text: String) {
         val trimmed = text.trim()
-        if (trimmed.isEmpty() || _state.value.busy) return
+        val snapshot = _state.value
+        if (trimmed.isEmpty() || isLocked(snapshot)) return
+        if (snapshot.paused) {
+            _state.update { it.copy(notice = "Paused while the device is hot or low on memory. Try again in a moment.") }
+            return
+        }
         val activeProject = project
         if (activeProject == null) {
             _state.update { it.copy(notice = "Pick a project folder first.") }
@@ -403,6 +472,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun stop() {
         llm.cancel()
         approval?.complete(false)
+        // Stopping a load keeps llama.cpp's state honest: drop it so the next route loads fresh.
+        if (_state.value.loadingModel) {
+            loadToken += 1
+            viewModelScope.launch {
+                loadLock.withLock { llm.unload() }
+                _state.update { it.copy(loadingModel = false) }
+            }
+        }
     }
 
     fun closePreview() {
@@ -414,6 +491,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        pressureJob?.cancel()
         llm.unload()
         preview?.close()
         super.onCleared()
@@ -423,6 +501,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         private const val KEY_MODEL = "model"
         private const val KEY_FOLDER = "folder"
         private const val KEY_DEVICE = "device"
+        private const val KEY_MODE = "mode"
         private const val KEY_LOOKAHEAD = "lookahead"
 
         private fun displayName(context: Context, uri: Uri): String {
