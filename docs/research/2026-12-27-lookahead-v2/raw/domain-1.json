@@ -1,0 +1,177 @@
+{
+  "label": "domain-1",
+  "class": "io.github.mrjones123.geto.UiBenchTest#domainTrace",
+  "model": "/data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Q4_K_M.gguf",
+  "args": [
+    "label=domain-1",
+    "ctx=2048",
+    "maxTokens=192",
+    "threads=6",
+    "device=HTP0"
+  ],
+  "started": "2026-12-27T14:13:29",
+  "duration_s": 80.9,
+  "exit_code": 0,
+  "device_info": {
+    "props": [
+      "SM8750",
+      "16",
+      "MemTotal:       15519768 kB"
+    ]
+  },
+  "quality": {},
+  "speed": {
+    "gens": [
+      {
+        "device": "HTP0",
+        "tokens": 192,
+        "ttftMs": 114.6,
+        "decodeTps": 13.67,
+        "totalMs": 14091.2,
+        "promptTokens": 58,
+        "contextTokens": 2048,
+        "outputBudget": 192,
+        "truncated": "true"
+      },
+      {
+        "device": "HTP0",
+        "tokens": 192,
+        "ttftMs": 108.1,
+        "decodeTps": 13.59,
+        "totalMs": 14166.7,
+        "promptTokens": 62,
+        "contextTokens": 2048,
+        "outputBudget": 192,
+        "truncated": "true"
+      },
+      {
+        "device": "HTP0",
+        "tokens": 66,
+        "ttftMs": 154.5,
+        "decodeTps": 13.54,
+        "totalMs": 4953.7,
+        "promptTokens": 57,
+        "contextTokens": 2048,
+        "outputBudget": 192,
+        "truncated": "false"
+      },
+      {
+        "device": "HTP0",
+        "tokens": 184,
+        "ttftMs": 153.8,
+        "decodeTps": 13.51,
+        "totalMs": 13695.5,
+        "promptTokens": 54,
+        "contextTokens": 2048,
+        "outputBudget": 192,
+        "truncated": "false"
+      },
+      {
+        "device": "HTP0",
+        "tokens": 141,
+        "ttftMs": 118.5,
+        "decodeTps": 13.5,
+        "totalMs": 10490.8,
+        "promptTokens": 66,
+        "contextTokens": 2048,
+        "outputBudget": 192,
+        "truncated": "false"
+      },
+      {
+        "device": "HTP0",
+        "tokens": 19,
+        "ttftMs": 125.8,
+        "decodeTps": 12.94,
+        "totalMs": 1517.1,
+        "promptTokens": 68,
+        "contextTokens": 2048,
+        "outputBudget": 192,
+        "truncated": "false"
+      },
+      {
+        "device": "HTP0",
+        "tokens": 192,
+        "ttftMs": 126.9,
+        "decodeTps": 13.47,
+        "totalMs": 14304.6,
+        "promptTokens": 71,
+        "contextTokens": 2048,
+        "outputBudget": 192,
+        "truncated": "true"
+      },
+      {
+        "device": "HTP0",
+        "tokens": 44,
+        "ttftMs": 155.8,
+        "decodeTps": 13.33,
+        "totalMs": 3381.4,
+        "promptTokens": 54,
+        "contextTokens": 2048,
+        "outputBudget": 192,
+        "truncated": "false"
+      }
+    ]
+  },
+  "memory": {
+    "peak_rss_mb": 385.2,
+    "peak_hwm_mb": 777.2,
+    "min_mem_available_mb": 12325.2
+  },
+  "battery": {
+    "capacity_start": 100.0,
+    "capacity_end": 100.0,
+    "voltage_mean_v": 7.97,
+    "current_mean_ma": 5.2,
+    "current_max_ma": 10.4,
+    "power_mean_w": 0.04,
+    "energy_j": 3.36,
+    "energy_mwh": 0.93,
+    "charge_delta_mah": 0.0
+  },
+  "thermal": {
+    "other": {
+      "start": 44.9,
+      "peak": 93.8,
+      "peak_zone": "cpuss-1-1",
+      "end": 93.8
+    },
+    "cpu": {
+      "start": 44.6,
+      "peak": 103.8,
+      "peak_zone": "cpu-1-1-1",
+      "end": 103.8
+    },
+    "gpu": {
+      "start": 44.2,
+      "peak": 79.9,
+      "peak_zone": "gpuss-5",
+      "end": 79.9
+    },
+    "modem": {
+      "start": 43.4,
+      "peak": 89.9,
+      "peak_zone": "mdmss-2",
+      "end": 89.9
+    },
+    "npu": {
+      "start": 44.2,
+      "peak": 104.2,
+      "peak_zone": "nsphvx-2",
+      "end": 104.2
+    },
+    "ddr": {
+      "start": 44.9,
+      "peak": 85.7,
+      "peak_zone": "ddr",
+      "end": 85.7
+    },
+    "sys": {
+      "start": 43.1,
+      "peak": 60.9,
+      "peak_zone": "sys-therm-5",
+      "end": 60.9
+    }
+  },
+  "samples": 17,
+  "instrument_tail": "io.github.mrjones123.geto.UiBenchTest:.\n\nTime: 77.815\n\nOK (1 test)"
+}

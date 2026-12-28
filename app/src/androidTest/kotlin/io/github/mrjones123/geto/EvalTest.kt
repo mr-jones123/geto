@@ -65,28 +65,6 @@ internal fun evalShell(command: String, workdir: String, timeoutSeconds: Int, sh
 
 @RunWith(AndroidJUnit4::class)
 class EvalTest {
-    private class RecordingShell(private val shim: File) : Shell {
-        val commands = mutableListOf<String>()
-        override val installed: Boolean = true
-        override fun permissionGranted(): Boolean = true
-        override suspend fun run(command: String, workdir: String, timeoutSeconds: Int): ShellResult {
-            commands += "$command|$workdir"
-            return evalShell(command, workdir, timeoutSeconds, shim)
-        }
-    }
-
-    private class RecordingTool(
-        private val delegate: Tool,
-        private val calls: MutableList<Pair<String, Map<String, String>>>,
-    ) : Tool {
-        override val spec = delegate.spec
-        override val asks = delegate.asks
-        override suspend fun run(args: Map<String, String>): ToolResult {
-            calls += spec.name to args
-            return delegate.run(args)
-        }
-    }
-
     private class Context(
         val calls: List<Pair<String, Map<String, String>>>,
         val project: DirectoryProject,

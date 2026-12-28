@@ -1,0 +1,6 @@
+--------- beginning of main
+12-27 19:52:35.282  1104  1133 I geto    : backends loaded: 3, devices: 3
+12-27 19:55:41.791  1104  1156 I geto    : LOOKAHEAD rows=8 mode=0 k=4 steps=23 batchCalls=23 rollbacks=3 committed=32 drafts=28 accepted=9 rejected=19 rowsSpent=51 prefillTokens=0 msLookup=0.2 msBatch=38600.4 msLogits=15.5 msRollback=0.0 msPrefill=145384.2 msHead=0.0 msHidden=0.0 msSetup=0.0 msTotal=38618.0 entries=1300 tableBytes=228800 predictions=0 published=0
+12-27 19:55:41.794  1104  1156 I GetoPerf: GEN device=CPU tokens=32 ttftMs=146785.8 decodeTps=0.83 totalMs=184008.2 promptTokens=3045 contextTokens=8192 outputBudget=32 truncated=true
+12-27 19:55:41.799  1104  1133 I GetoUiBench: PROBE label=cpu_long_w8 device=CPU ctx=8192 maxTokens=32 greedy=true lookahead=8 mode=replay k=4 entries=65536 tree=false capture=false fill=300 loadMs=2490 ms=184026 promptTokens=3045 tokens=32 ttftMs=146785.76161 decodeTps=0.8328301164666597 ids=11070,322,609,2309,10344,689,261,11731,288,73914,152382,13,13,454,152378,48525,11731,288,73914,5679,7200,152363,51573,21952,297,15389,2517,298,747,2568,9479,13
+12-27 19:55:41.800  1104  1133 I GetoUiBench: PROBE_TEXT label=cpu_long_w8 chars=160

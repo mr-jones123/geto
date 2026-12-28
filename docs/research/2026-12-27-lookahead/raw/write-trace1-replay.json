@@ -1,0 +1,166 @@
+{
+  "label": "write-trace1-replay",
+  "class": "io.github.mrjones123.geto.UiBenchTest#writeTrace",
+  "model": "/data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Q4_K_M.gguf",
+  "args": [
+    "label=write-trace1-replay",
+    "ctx=4096",
+    "maxTokens=768",
+    "maxRounds=5",
+    "threads=6",
+    "device=HTP0",
+    "lookahead=8",
+    "mode=replay"
+  ],
+  "started": "2026-12-27T13:18:32",
+  "duration_s": 123.1,
+  "exit_code": 0,
+  "device_info": {
+    "props": [
+      "SM8750",
+      "16",
+      "MemTotal:       15519768 kB"
+    ]
+  },
+  "quality": {},
+  "speed": {
+    "lookaheads": [
+      {
+        "rows": 8,
+        "mode": 0,
+        "k": 4,
+        "steps": 406,
+        "committed": 768,
+        "drafts": 797,
+        "accepted": 362,
+        "rejected": 435,
+        "rowsSpent": 1203,
+        "prefillTokens": 0,
+        "msLookup": 80.8,
+        "msBatch": 54046.5,
+        "msLogits": 139.9,
+        "msRollback": 0.5,
+        "msPrefill": 464.5,
+        "msHead": 0.0,
+        "msHidden": 0.0,
+        "msSetup": 0.0,
+        "msTotal": 54280.1,
+        "entries": 18160,
+        "tableBytes": 3196160,
+        "predictions": 0,
+        "published": 0
+      },
+      {
+        "rows": 8,
+        "mode": 0,
+        "k": 4,
+        "steps": 419,
+        "committed": 768,
+        "drafts": 901,
+        "accepted": 350,
+        "rejected": 551,
+        "rowsSpent": 1319,
+        "prefillTokens": 0,
+        "msLookup": 90.4,
+        "msBatch": 64126.8,
+        "msLogits": 184.5,
+        "msRollback": 0.9,
+        "msPrefill": 163.9,
+        "msHead": 0.0,
+        "msHidden": 0.0,
+        "msSetup": 0.0,
+        "msTotal": 64417.5,
+        "entries": 27524,
+        "tableBytes": 4844224,
+        "predictions": 0,
+        "published": 0
+      }
+    ],
+    "gens": [
+      {
+        "device": "HTP0",
+        "tokens": 768,
+        "ttftMs": 466.5,
+        "decodeTps": 14.13,
+        "totalMs": 54747.6,
+        "promptTokens": 632,
+        "contextTokens": 4096,
+        "outputBudget": 768,
+        "truncated": "true"
+      },
+      {
+        "device": "HTP0",
+        "tokens": 768,
+        "ttftMs": 450.7,
+        "decodeTps": 11.96,
+        "totalMs": 64586.9,
+        "promptTokens": 1381,
+        "contextTokens": 4096,
+        "outputBudget": 768,
+        "truncated": "true"
+      }
+    ]
+  },
+  "memory": {
+    "peak_rss_mb": 383.1,
+    "peak_hwm_mb": 778.4,
+    "min_mem_available_mb": 12277.0
+  },
+  "battery": {
+    "capacity_start": 100.0,
+    "capacity_end": 100.0,
+    "voltage_mean_v": 7.98,
+    "current_mean_ma": 5.5,
+    "current_max_ma": 11.0,
+    "power_mean_w": 0.04,
+    "energy_j": 5.28,
+    "energy_mwh": 1.47,
+    "charge_delta_mah": 0.0
+  },
+  "thermal": {
+    "other": {
+      "start": 54.2,
+      "peak": 96.5,
+      "peak_zone": "cpuss-1-1",
+      "end": 91.9
+    },
+    "cpu": {
+      "start": 53.4,
+      "peak": 104.9,
+      "peak_zone": "cpu-1-1-1",
+      "end": 92.6
+    },
+    "gpu": {
+      "start": 53.8,
+      "peak": 83.8,
+      "peak_zone": "gpuss-7",
+      "end": 82.6
+    },
+    "modem": {
+      "start": 52.6,
+      "peak": 92.6,
+      "peak_zone": "mdmss-2",
+      "end": 92.6
+    },
+    "npu": {
+      "start": 53.4,
+      "peak": 105.7,
+      "peak_zone": "nsphvx-2",
+      "end": 102.6
+    },
+    "ddr": {
+      "start": 54.2,
+      "peak": 88.0,
+      "peak_zone": "ddr",
+      "end": 88.0
+    },
+    "sys": {
+      "start": 53.5,
+      "peak": 68.4,
+      "peak_zone": "sys-therm-5",
+      "end": 68.4
+    }
+  },
+  "samples": 24,
+  "instrument_tail": "io.github.mrjones123.geto.UiBenchTest:.\n\nTime: 120.554\n\nOK (1 test)"
+}

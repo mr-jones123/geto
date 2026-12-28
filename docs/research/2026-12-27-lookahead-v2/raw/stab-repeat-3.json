@@ -1,0 +1,128 @@
+{
+  "label": "stab-repeat-3",
+  "class": "io.github.mrjones123.geto.UiBenchTest#lookaheadProbe",
+  "model": "/data/data/io.github.mrjones123.geto/files/models/Nanbeige4.3-3B-Q4_K_M.gguf",
+  "args": [
+    "label=stab-repeat-3",
+    "threads=6",
+    "greedy=1",
+    "device=HTP0",
+    "lookahead=0",
+    "mode=replay",
+    "ctx=2048",
+    "maxTokens=32",
+    "fill=0",
+    "prompt=Repeat~this~line~exactly:~The~quick~brown~fox~jumps~over~the~lazy~dog.~The~quick~brown~fox~jumps~over~the~lazy~dog.~The~quick~brown~fox~jumps~over~the~lazy~dog.~The~quick~brown~fox~jumps~over~the~lazy~dog.~The~quick~brown~fox~jumps~over~the~lazy~dog."
+  ],
+  "started": "2026-12-27T14:12:53",
+  "duration_s": 10.4,
+  "exit_code": 0,
+  "device_info": {
+    "props": [
+      "SM8750",
+      "16",
+      "MemTotal:       15519768 kB"
+    ]
+  },
+  "quality": {},
+  "speed": {
+    "gens": [
+      {
+        "device": "HTP0",
+        "tokens": 32,
+        "ttftMs": 129.8,
+        "decodeTps": 13.57,
+        "totalMs": 2415.0,
+        "promptTokens": 90,
+        "contextTokens": 2048,
+        "outputBudget": 32,
+        "truncated": "true"
+      }
+    ],
+    "probes": [
+      {
+        "label": "stab-repeat-3",
+        "device": "HTP0",
+        "ctx": 2048,
+        "maxTokens": 32,
+        "greedy": "true",
+        "lookahead": 0,
+        "mode": "replay",
+        "k": 4,
+        "entries": 65536,
+        "tree": "false",
+        "capture": "false",
+        "fill": 0,
+        "loadMs": 1126,
+        "ms": 2422,
+        "promptTokens": 90,
+        "tokens": 32,
+        "ttftMs": 129.837135,
+        "decodeTps": 13.56580207562338,
+        "ids": "764,3777,13425,43379,37329,738,269,31651,5309,152361,363,3777,13425,43379,37329,738,269,31651,5309,152361,363,3777,13425,43379,37329,738,269,31651,5309,152361,363,3777"
+      }
+    ]
+  },
+  "memory": {
+    "peak_rss_mb": 383.8,
+    "peak_hwm_mb": 778.4,
+    "min_mem_available_mb": 12316.0
+  },
+  "battery": {
+    "capacity_start": 100.0,
+    "capacity_end": 100.0,
+    "voltage_mean_v": 8.03,
+    "current_mean_ma": 2.8,
+    "current_max_ma": 3.7,
+    "power_mean_w": 0.02,
+    "energy_j": 0.17,
+    "energy_mwh": 0.05,
+    "charge_delta_mah": 0.0
+  },
+  "thermal": {
+    "other": {
+      "start": 44.2,
+      "peak": 58.0,
+      "peak_zone": "cpuss-1-1",
+      "end": 49.9
+    },
+    "cpu": {
+      "start": 46.1,
+      "peak": 81.5,
+      "peak_zone": "cpu-0-1-1",
+      "end": 48.4
+    },
+    "gpu": {
+      "start": 43.4,
+      "peak": 48.4,
+      "peak_zone": "gpuss-4",
+      "end": 48.4
+    },
+    "modem": {
+      "start": 43.4,
+      "peak": 47.6,
+      "peak_zone": "mdmss-0",
+      "end": 47.6
+    },
+    "npu": {
+      "start": 42.6,
+      "peak": 47.6,
+      "peak_zone": "nsphmx-0",
+      "end": 47.6
+    },
+    "ddr": {
+      "start": 44.2,
+      "peak": 49.2,
+      "peak_zone": "ddr",
+      "end": 48.4
+    },
+    "sys": {
+      "start": 41.6,
+      "peak": 42.2,
+      "peak_zone": "sys-therm-4",
+      "end": 42.2
+    }
+  },
+  "samples": 3,
+  "instrument_tail": "io.github.mrjones123.geto.UiBenchTest:.\n\nTime: 3.616\n\nOK (1 test)"
+}

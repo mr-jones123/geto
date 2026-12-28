@@ -1,0 +1,3 @@
+--------- beginning of main
+12-27 19:56:50.604 21736 21761 I geto    : backends loaded: 3, devices: 3
+12-27 19:56:55.123 21736 21766 I geto    : PREDICTION head copied layer=22 n_embd=3072 n_vocab=166144 type=q6_K bytes=418682880 ms=958.9

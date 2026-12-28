@@ -5,6 +5,15 @@ data class Reply(
     val content: String = "",
     val reasoning: String = "",
     val toolCalls: List<ToolInvocation> = emptyList(),
+    /** Tokens in the rendered prompt and the context window it was rendered against. */
+    val promptTokens: Int = 0,
+    val contextTokens: Int = 0,
+    /** The output budget after clamping to the context window, and tokens generated. */
+    val outputBudget: Int = 0,
+    val generatedTokens: Int = 0,
+    /** Generation stopped at the output budget without EOS, and the budget was clamped by context. */
+    val truncated: Boolean = false,
+    val contextLimited: Boolean = false,
 )
 
 /** The model, behind the smallest surface the harness needs. */

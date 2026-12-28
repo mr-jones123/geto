@@ -136,6 +136,84 @@ class AgentTest {
     }
 
     @Test
+    fun `an exhausted truncated write stops with its budget instead of retrying`() = runTest {
+        val tool = FakeTool(
+            ToolSpec("write_file", "", listOf(ArgSpec("path", ArgType.LINE, true), ArgSpec("content", ArgType.TEXT, true))),
+        )
+        val cut = Reply(
+            toolCalls = listOf(ToolInvocation("write_file", "{}", "c1")),
+            promptTokens = 15484,
+            contextTokens = 16384,
+            outputBudget = 900,
+            generatedTokens = 900,
+            truncated = true,
+            contextLimited = true,
+        )
+        val llm = FakeLlm(cut, Reply(content = "never reached"))
+        val agent = Agent(llm, listOf(tool))
+        val reply = agent.turn(mutableListOf(), "build it")
+        assertThat(tool.calls).isEmpty()
+        assertThat(llm.prompts).hasSize(1)
+        assertThat(reply).contains("round 1")
+        assertThat(reply).contains("15484")
+        assertThat(reply).contains("900")
+        assertThat(reply).contains("truncated")
+    }
+
+    @Test
+    fun `a context limited write missing only its content is not run`() = runTest {
+        val tool = FakeTool(
+            ToolSpec("write_file", "", listOf(ArgSpec("path", ArgType.LINE, true), ArgSpec("content", ArgType.TEXT, true))),
+        )
+        val cut = Reply(
+            toolCalls = listOf(ToolInvocation("write_file", "{\"path\":\"index.html\"}", "c1")),
+            promptTokens = 15000,
+            contextTokens = 16384,
+            outputBudget = 1024,
+            generatedTokens = 1024,
+            truncated = true,
+            contextLimited = true,
+        )
+        val reply = Agent(FakeLlm(cut), listOf(tool)).turn(mutableListOf(), "x")
+        assertThat(tool.calls).isEmpty()
+        assertThat(reply).startsWith("Stopped on round 1")
+    }
+
+    @Test
+    fun `an unrelated malformed argument still reaches the tool`() = runTest {
+        val tool = FakeTool(
+            ToolSpec("write_file", "", listOf(ArgSpec("path", ArgType.LINE, true), ArgSpec("content", ArgType.TEXT, true))),
+        ) { ToolResult("write_file needs a path.", ok = false) }
+        val malformed = Reply(toolCalls = listOf(ToolInvocation("write_file", "{}", "c1")))
+        val llm = FakeLlm(malformed, Reply(content = "I will try another way."))
+        val reply = Agent(llm, listOf(tool)).turn(mutableListOf(), "x")
+        assertThat(tool.calls).hasSize(1)
+        assertThat(llm.prompts).hasSize(2)
+        assertThat(reply).isEqualTo("I will try another way.")
+    }
+
+    @Test
+    fun `a complete write at the context boundary still runs`() = runTest {
+        val tool = FakeTool(
+            ToolSpec("write_file", "", listOf(ArgSpec("path", ArgType.LINE, true), ArgSpec("content", ArgType.TEXT, true))),
+        )
+        val arguments = "{\"path\":\"index.html\",\"content\":\"<h1>Hi</h1>\"}"
+        val boundary = Reply(
+            toolCalls = listOf(ToolInvocation("write_file", arguments, "c1")),
+            promptTokens = 15484,
+            contextTokens = 16384,
+            outputBudget = 900,
+            generatedTokens = 900,
+            truncated = true,
+            contextLimited = true,
+        )
+        val llm = FakeLlm(boundary, Reply(content = "Saved."))
+        val reply = Agent(llm, listOf(tool)).turn(mutableListOf(), "x")
+        assertThat(tool.calls.single()["content"]).isEqualTo("<h1>Hi</h1>")
+        assertThat(reply).isEqualTo("Saved.")
+    }
+
+    @Test
     fun `arguments reach the tool as strings`() = runTest {
         val tool = FakeTool(ToolSpec("write_file", "", emptyList()))
         val arguments = "{\"path\":\"a.html\",\"content\":\"<h1 class=\\\"x\\\">hi</h1>\",\"n\":3}"

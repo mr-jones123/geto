@@ -1,0 +1,386 @@
+{
+  "cpu_long_serial": {
+    "name": "cpu_long_serial",
+    "ok": true,
+    "wall_s": 174.84,
+    "temps_c": [
+      53.6,
+      52.5,
+      54.0
+    ],
+    "ids": [
+      11070,
+      322,
+      609,
+      2309,
+      10344,
+      689,
+      261,
+      11731,
+      288,
+      73914,
+      152382,
+      13,
+      13,
+      454,
+      152378,
+      48525,
+      11731,
+      288,
+      73914,
+      5679,
+      7200,
+      152363,
+      51573,
+      21952,
+      297,
+      15389,
+      2517,
+      298,
+      43567,
+      58669,
+      9479,
+      13
+    ],
+    "promptTokens": 3045,
+    "tokens": 32,
+    "ms": 170261,
+    "loadMs": 2369,
+    "ttftMs": 124481.36865,
+    "decodeTps": 0.6778615836219813,
+    "la_line": ""
+  },
+  "cpu_long_w2": {
+    "name": "cpu_long_w2",
+    "ok": true,
+    "wall_s": 179.61,
+    "temps_c": [
+      58.3,
+      57.5,
+      59.9
+    ],
+    "ids": [
+      11070,
+      322,
+      609,
+      2309,
+      10344,
+      689,
+      261,
+      11731,
+      288,
+      73914,
+      152382,
+      13,
+      13,
+      454,
+      152378,
+      48525,
+      11731,
+      288,
+      73914,
+      5679,
+      7200,
+      152363,
+      51573,
+      21952,
+      297,
+      15389,
+      2517,
+      298,
+      43567,
+      58669,
+      9479,
+      13
+    ],
+    "promptTokens": 3045,
+    "tokens": 32,
+    "ms": 174498,
+    "loadMs": 2959,
+    "ttftMs": 135802.640209,
+    "decodeTps": 0.8015604909749668,
+    "la_line": ": LOOKAHEAD rows=2 mode=0 k=4 steps=27 batchCalls=27 rollbacks=3 committed=32 drafts=8 accepted=5 rejected=3 rowsSpent=35 prefillTokens=0 msLookup=0.1 msBatch=40031.4 msLogits=10.3 msRollback=0.0 msPrefill=134427.9 msHead=0.0 msHidden=0.0 msSetup=0.0 msTotal=40043.8 entries=1300 tableBytes=228800 predictions=0 published=0"
+  },
+  "cpu_long_w4": {
+    "name": "cpu_long_w4",
+    "ok": true,
+    "wall_s": 182.26,
+    "temps_c": [
+      61.4,
+      60.2,
+      62.7
+    ],
+    "ids": [
+      11070,
+      322,
+      609,
+      2309,
+      10344,
+      689,
+      261,
+      11731,
+      288,
+      73914,
+      152382,
+      13,
+      13,
+      454,
+      152378,
+      48525,
+      11731,
+      288,
+      73914,
+      5679,
+      7200,
+      152363,
+      51573,
+      21952,
+      297,
+      15389,
+      2517,
+      298,
+      747,
+      2568,
+      9479,
+      13
+    ],
+    "promptTokens": 3045,
+    "tokens": 32,
+    "ms": 177844,
+    "loadMs": 2391,
+    "ttftMs": 142077.03729,
+    "decodeTps": 0.8671568090291628,
+    "la_line": ": LOOKAHEAD rows=4 mode=0 k=4 steps=24 batchCalls=24 rollbacks=3 committed=32 drafts=15 accepted=8 rejected=7 rowsSpent=39 prefillTokens=0 msLookup=0.2 msBatch=37289.5 msLogits=11.0 msRollback=0.0 msPrefill=140517.6 msHead=0.0 msHidden=0.0 msSetup=0.0 msTotal=37302.7 entries=1300 tableBytes=228800 predictions=0 published=0"
+  },
+  "cpu_long_w8": {
+    "name": "cpu_long_w8",
+    "ok": true,
+    "wall_s": 188.48,
+    "temps_c": [
+      62.5,
+      61.4,
+      62.7
+    ],
+    "ids": [
+      11070,
+      322,
+      609,
+      2309,
+      10344,
+      689,
+      261,
+      11731,
+      288,
+      73914,
+      152382,
+      13,
+      13,
+      454,
+      152378,
+      48525,
+      11731,
+      288,
+      73914,
+      5679,
+      7200,
+      152363,
+      51573,
+      21952,
+      297,
+      15389,
+      2517,
+      298,
+      747,
+      2568,
+      9479,
+      13
+    ],
+    "promptTokens": 3045,
+    "tokens": 32,
+    "ms": 184026,
+    "loadMs": 2490,
+    "ttftMs": 146785.76161,
+    "decodeTps": 0.8328301164666597,
+    "la_line": ": LOOKAHEAD rows=8 mode=0 k=4 steps=23 batchCalls=23 rollbacks=3 committed=32 drafts=28 accepted=9 rejected=19 rowsSpent=51 prefillTokens=0 msLookup=0.2 msBatch=38600.4 msLogits=15.5 msRollback=0.0 msPrefill=145384.2 msHead=0.0 msHidden=0.0 msSetup=0.0 msTotal=38618.0 entries=1300 tableBytes=228800 predictions=0 published=0"
+  },
+  "cpu_long_capture": {
+    "name": "cpu_long_capture",
+    "ok": false,
+    "wall_s": 4.91,
+    "temps_c": [
+      59.8,
+      59.4,
+      59.9
+    ],
+    "ids": [],
+    "la_line": ""
+  },
+  "htp_long_serial1": {
+    "name": "htp_long_serial1",
+    "ok": false,
+    "wall_s": 5.82,
+    "temps_c": [
+      58.3,
+      57.5,
+      58.8
+    ],
+    "ids": [],
+    "la_line": ""
+  },
+  "htp_long_serial2": {
+    "name": "htp_long_serial2",
+    "ok": false,
+    "wall_s": 6.02,
+    "temps_c": [
+      57.5,
+      56.3,
+      57.2
+    ],
+    "ids": [],
+    "la_line": ""
+  },
+  "htp_long_w2": {
+    "name": "htp_long_w2",
+    "ok": false,
+    "wall_s": 5.95,
+    "temps_c": [
+      56.3,
+      56.0,
+      56.4
+    ],
+    "ids": [],
+    "la_line": ""
+  },
+  "htp_long_w4": {
+    "name": "htp_long_w4",
+    "ok": false,
+    "wall_s": 6.35,
+    "temps_c": [
+      55.6,
+      55.2,
+      55.2
+    ],
+    "ids": [],
+    "la_line": ""
+  },
+  "htp_long_w8": {
+    "name": "htp_long_w8",
+    "ok": false,
+    "wall_s": 5.96,
+    "temps_c": [
+      55.6,
+      54.4,
+      55.2
+    ],
+    "ids": [],
+    "la_line": ""
+  },
+  "htp_long_capture": {
+    "name": "htp_long_capture",
+    "ok": false,
+    "wall_s": 6.87,
+    "temps_c": [
+      54.8,
+      54.0,
+      54.4
+    ],
+    "ids": [],
+    "la_line": ""
+  },
+  "htp_fa1_ser": {
+    "name": "htp_fa1_ser",
+    "ok": false,
+    "wall_s": 6.14,
+    "temps_c": [
+      54.0,
+      53.6,
+      53.2
+    ],
+    "ids": [],
+    "la_line": ""
+  },
+  "htp_fa1_w8": {
+    "name": "htp_fa1_w8",
+    "ok": false,
+    "wall_s": 5.99,
+    "temps_c": [
+      53.6,
+      53.2,
+      53.2
+    ],
+    "ids": [],
+    "la_line": ""
+  },
+  "htp_mm1_ser": {
+    "name": "htp_mm1_ser",
+    "ok": false,
+    "wall_s": 6.11,
+    "temps_c": [
+      53.2,
+      52.5,
+      52.4
+    ],
+    "ids": [],
+    "la_line": ""
+  },
+  "htp_mm1_w8": {
+    "name": "htp_mm1_w8",
+    "ok": false,
+    "wall_s": 5.88,
+    "temps_c": [
+      52.9,
+      52.5,
+      52.1
+    ],
+    "ids": [],
+    "la_line": ""
+  },
+  "htp_fa1_mm1_ser": {
+    "name": "htp_fa1_mm1_ser",
+    "ok": false,
+    "wall_s": 5.86,
+    "temps_c": [
+      53.2,
+      52.5,
+      54.8
+    ],
+    "ids": [],
+    "la_line": ""
+  },
+  "htp_fa1_mm1_w8": {
+    "name": "htp_fa1_mm1_w8",
+    "ok": false,
+    "wall_s": 5.84,
+    "temps_c": [
+      52.9,
+      52.1,
+      51.7
+    ],
+    "ids": [],
+    "la_line": ""
+  },
+  "htp_fa2_mm2_ser": {
+    "name": "htp_fa2_mm2_ser",
+    "ok": false,
+    "wall_s": 5.77,
+    "temps_c": [
+      52.9,
+      52.1,
+      52.4
+    ],
+    "ids": [],
+    "la_line": ""
+  },
+  "htp_fa2_mm2_w8": {
+    "name": "htp_fa2_mm2_w8",
+    "ok": false,
+    "wall_s": 6.08,
+    "temps_c": [
+      52.1,
+      51.7,
+      52.1
+    ],
+    "ids": [],
+    "la_line": ""
+  }
+}

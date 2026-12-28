@@ -1,0 +1,55 @@
+--------- beginning of main
+12-27 20:14:55.221 27865 27888 I geto    : backends loaded: 3, devices: 3
+12-27 20:14:58.530 27865 27893 I GetoPerf: GEN device=HTP0 tokens=43 ttftMs=204.3 decodeTps=37.59 totalMs=1321.7 promptTokens=849 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:01.207 27865 27893 I GetoPerf: GEN device=HTP0 tokens=93 ttftMs=219.0 decodeTps=37.62 totalMs=2664.2 promptTokens=910 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:01.214 27865 27888 I GetoEval: EVAL model=lfm3-htp0-v75 run=0 task=list_01 pass=1 calls=1 ms=4024 callsList=[list_files{}] reply=The project folder contains the following files:  - app.js (18 bytes) - index.html (49 bytes) - menu.html (36 bytes) - old.html (10 bytes) - site/ (directory) - styles.css (21 bytes)  Let me know if you'd like me to view or edit any of these files.
+12-27 20:15:04.291 27865 27893 I GetoPerf: GEN device=HTP0 tokens=108 ttftMs=222.1 decodeTps=37.67 totalMs=3062.7 promptTokens=850 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:11.552 27865 27893 I GetoPerf: GEN device=HTP0 tokens=264 ttftMs=241.6 decodeTps=37.53 totalMs=7250.2 promptTokens=889 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:11.555 27865 27888 I GetoEval: EVAL model=lfm3-htp0-v75 run=0 task=list_02 pass=1 calls=1 ms=10332 callsList=[list_files{path=site}] reply=The `site` folder contains one file:  - `index.html` (13 bytes)
+12-27 20:15:12.793 27865 27893 I GetoPerf: GEN device=HTP0 tokens=37 ttftMs=235.7 decodeTps=36.85 totalMs=1212.6 promptTokens=846 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:14.464 27865 27893 I GetoPerf: GEN device=HTP0 tokens=53 ttftMs=250.3 decodeTps=36.90 totalMs=1659.6 promptTokens=910 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:14.466 27865 27888 I GetoEval: EVAL model=lfm3-htp0-v75 run=0 task=read_01 pass=1 calls=1 ms=2894 callsList=[read_file{path=index.html}] reply=Here's the content of `index.html`:  ```html <h1>Hello</h1> <p class="intro">A small page.</p> ```
+12-27 20:15:17.012 27865 27893 I GetoPerf: GEN device=HTP0 tokens=86 ttftMs=246.3 decodeTps=37.20 totalMs=2531.2 promptTokens=854 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:24.477 27865 27893 I GetoPerf: GEN device=HTP0 tokens=269 ttftMs=253.7 decodeTps=37.23 totalMs=7453.1 promptTokens=910 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:24.481 27865 27888 I GetoEval: EVAL model=lfm3-htp0-v75 run=0 task=read_02 pass=1 calls=1 ms=10005 callsList=[read_file{path=app.js, offset=5, limit=11}] reply=The file `app.js` only contains 1 line in total. Therefore, there are no lines 5 to 15 to display. Here is the content of `app.js`:  ``` <content of line 1> ```  If you'd like to see the full file or a different range, let me know!
+12-27 20:15:35.063 27865 27893 I GetoPerf: GEN device=HTP0 tokens=385 ttftMs=246.9 decodeTps=37.23 totalMs=10560.3 promptTokens=858 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:38.417 27865 27893 I GetoPerf: GEN device=HTP0 tokens=114 ttftMs=277.4 decodeTps=36.90 totalMs=3339.9 promptTokens=971 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:38.452 27865 27888 I GetoEval: EVAL model=lfm3-htp0-v75 run=0 task=write_01 pass=1 calls=1 ms=13926 callsList=[write_file{path=index.html, content=<!DOCTYPE html>
+12-27 20:15:38.452 27865 27888 I GetoEval: <html lang="en">
+12-27 20:15:38.452 27865 27888 I GetoEval: <head>
+12-27 20:15:38.452 27865 27888 I GetoEval:     <meta charset="UTF-8">
+12-27 20:15:38.452 27865 27888 I GetoEval:     <title>Hello</title>
+12-27 20:15:38.452 27865 27888 I GetoEval: </] reply=Created `index.html` with: - An `<h1>Hello</h1>` heading - A `<p class="hero">...</p>` paragraph inside a class called `hero`  You can view it by running `preview index.html` in the project folder if you'd like.
+12-27 20:15:42.154 27865 27893 I GetoPerf: GEN device=HTP0 tokens=128 ttftMs=249.8 decodeTps=36.91 totalMs=3690.6 promptTokens=856 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:44.539 27865 27893 I GetoPerf: GEN device=HTP0 tokens=79 ttftMs=270.4 decodeTps=37.07 totalMs=2374.8 promptTokens=917 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:44.543 27865 27888 I GetoEval: EVAL model=lfm3-htp0-v75 run=0 task=write_02 pass=1 calls=1 ms=6084 callsList=[write_file{path=styles.css, content=body {
+12-27 20:15:44.543 27865 27888 I GetoEval:   background-color: #000;
+12-27 20:15:44.543 27865 27888 I GetoEval:   color: #fff;
+12-27 20:15:44.543 27865 27888 I GetoEval: }
+12-27 20:15:44.543 27865 27888 I GetoEval: }] reply=Done. `styles.css` now sets the body to a dark background (`#000`) with white text (`#fff`).
+12-27 20:15:46.271 27865 27893 I GetoPerf: GEN device=HTP0 tokens=54 ttftMs=253.9 decodeTps=36.30 totalMs=1713.8 promptTokens=853 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:47.761 27865 27893 I GetoPerf: GEN device=HTP0 tokens=45 ttftMs=272.2 decodeTps=36.48 totalMs=1478.5 promptTokens=914 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:51.519 27865 27893 I GetoPerf: GEN device=HTP0 tokens=128 ttftMs=283.1 decodeTps=36.71 totalMs=3743.1 promptTokens=963 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:55.109 27865 27893 I GetoPerf: GEN device=HTP0 tokens=121 ttftMs=291.5 decodeTps=36.54 totalMs=3575.6 promptTokens=1016 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:15:55.116 27865 27888 I GetoEval: EVAL model=lfm3-htp0-v75 run=0 task=write_03 pass=1 calls=3 ms=10559 callsList=[list_files{};read_file{path=app.js};write_file{path=app.js, content=console.log("Ready to the console");
+12-27 20:15:55.116 27865 27888 I GetoEval: }] reply=Updated `app.js`. It now contains:  ```js console.log("Ready to the console"); ```  Let me know if you want me to run it or preview the page.
+12-27 20:15:57.367 27865 27893 I GetoPerf: GEN device=HTP0 tokens=73 ttftMs=255.3 decodeTps=36.48 totalMs=2229.2 promptTokens=852 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:16:01.787 27865 27893 I GetoPerf: GEN device=HTP0 tokens=153 ttftMs=269.4 decodeTps=36.89 totalMs=4390.1 promptTokens=909 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:16:01.789 27865 27888 I GetoEval: EVAL model=lfm3-htp0-v75 run=0 task=search_01 pass=1 calls=1 ms=6659 callsList=[search_files{query=coffee}] reply=The text **coffee** appears in **menu.html** on line 1, inside a bullet list (alongside "tea").
+12-27 20:16:03.422 27865 27893 I GetoPerf: GEN device=HTP0 tokens=51 ttftMs=258.9 decodeTps=36.94 totalMs=1612.3 promptTokens=849 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:16:04.635 27865 27893 I GetoPerf: GEN device=HTP0 tokens=34 ttftMs=269.0 decodeTps=35.37 totalMs=1202.0 promptTokens=885 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:16:04.638 27865 27888 I GetoEval: EVAL model=lfm3-htp0-v75 run=0 task=delete_01 pass=1 calls=1 ms=2834 callsList=[delete_file{path=old.html}] reply=old.html has been deleted from the project folder.
+12-27 20:16:06.683 27865 27893 I GetoPerf: GEN device=HTP0 tokens=66 ttftMs=263.5 decodeTps=36.86 totalMs=2026.9 promptTokens=855 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:16:14.908 27865 27893 I GetoPerf: GEN device=HTP0 tokens=292 ttftMs=272.4 decodeTps=36.66 totalMs=8209.6 promptTokens=916 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:16:16.817 27865 27893 I GetoPerf: GEN device=HTP0 tokens=60 ttftMs=286.4 decodeTps=36.69 totalMs=1894.3 promptTokens=955 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:16:39.285 27865 27893 I GetoPerf: GEN device=HTP0 tokens=807 ttftMs=298.2 decodeTps=36.38 totalMs=22452.1 promptTokens=1009 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:17:01.174 27865 27893 I GetoPerf: GEN device=HTP0 tokens=775 ttftMs=356.7 decodeTps=36.16 totalMs=21759.7 promptTokens=1066 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:17:12.930 27865 27893 I GetoPerf: GEN device=HTP0 tokens=411 ttftMs=380.5 decodeTps=36.12 totalMs=11732.8 promptTokens=1115 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:17:25.562 27865 27893 I GetoPerf: GEN device=HTP0 tokens=439 ttftMs=397.3 decodeTps=35.87 totalMs=12607.2 promptTokens=1180 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:17:27.760 27865 27893 I GetoPerf: GEN device=HTP0 tokens=61 ttftMs=398.7 decodeTps=35.98 totalMs=2066.1 promptTokens=1242 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:17:27.879 27865 27888 I GetoEval: EVAL model=lfm3-htp0-v75 run=0 task=shell_01 pass=0 calls=8 ms=83221 callsList=[list_files{};list_files{path=site};read_file{path=site/index.html};run_command{command=npm init -y, workdir=site};read_file{path=app.js};read_file{path=site/package.json};run_command{command=npm install, workdir=site};run_command{command=npm install -D vite, workdir=site}] reply=Stopped after 8 rounds without an answer.
+12-27 20:17:30.604 27865 27893 I GetoPerf: GEN device=HTP0 tokens=89 ttftMs=261.6 decodeTps=36.00 totalMs=2705.7 promptTokens=850 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:17:33.299 27865 27893 I GetoPerf: GEN device=HTP0 tokens=86 ttftMs=293.5 decodeTps=35.60 totalMs=2681.0 promptTokens=916 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:17:33.301 27865 27888 I GetoEval: EVAL model=lfm3-htp0-v75 run=0 task=preview_01 pass=1 calls=1 ms=5411 callsList=[preview{path=index.html}] reply=The page at `index.html` is now being shown in the app. It's being served at http://127.0.0.1:43995/index.html and will be reloaded automatically.
+12-27 20:17:36.966 27865 27893 I GetoPerf: GEN device=HTP0 tokens=122 ttftMs=281.5 decodeTps=35.95 totalMs=3646.9 promptTokens=848 contextTokens=4096 outputBudget=1024 truncated=false
+12-27 20:17:36.969 27865 27888 I GetoEval: EVAL model=lfm3-htp0-v75 run=0 task=none_01 pass=1 calls=0 ms=3656 callsList=[] reply=CSS stands for **Cascading Style Sheets**. It's the style sheet language used for describing presentations of documents written in HTML.

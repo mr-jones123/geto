@@ -1,0 +1,7 @@
+--------- beginning of main
+12-27 22:50:02.969 I/geto    ( 5725): backends loaded: 3, devices: 3
+12-27 22:50:04.122 I/GetoUiBench( 5725): WRITE_CONFIG label=write-trace ctx=4096 threads=6 maxTokens=768 maxRounds=5 greedy=true lookahead=0 mode=replay device=HTP0
+12-27 22:51:04.278 I/GetoPerf( 5725): GEN device=HTP0 tokens=768 ttftMs=375.4 decodeTps=12.83 totalMs=60146.0 promptTokens=632 contextTokens=4096 outputBudget=768 truncated=true
+12-27 22:52:07.467 I/GetoPerf( 5725): GEN device=HTP0 tokens=768 ttftMs=131.3 decodeTps=12.17 totalMs=63154.6 promptTokens=1280 contextTokens=4096 outputBudget=768 truncated=true
+12-27 22:52:07.482 I/GetoUiBench( 5725): WRITE_DONE label=write-trace ms=123346 loadMs=1153 rounds=2 files=1 reply=Stopped on round 2: write_file was truncated at the output limit after 768 of 768 output tokens (prompt 1280 of 4096 tok path=/storage/emulated/0/Android/data/io.github.mrjones123.geto/files/uibench-out/tokens.jsonl
+12-27 22:52:07.482 I/GetoUiBench( 5725): WRITE_FILES index.html 1618 bytes

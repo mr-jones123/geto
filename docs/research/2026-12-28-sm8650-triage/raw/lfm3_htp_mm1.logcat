@@ -1,0 +1,6 @@
+--------- beginning of main
+12-27 20:01:47.696 14518 14541 I geto    : ENV GGML_HEXAGON_MM_SELECT=1
+12-27 20:01:47.708 14518 14541 I geto    : backends loaded: 3, devices: 3
+12-27 20:01:50.456 14518 14547 I GetoPerf: GEN device=HTP0 tokens=32 ttftMs=206.8 decodeTps=38.93 totalMs=1003.0 promptTokens=21 contextTokens=4096 outputBudget=64 truncated=false
+12-27 20:01:50.461 14518 14541 I GetoUiBench: PROBE label=lfm3_htp_mm1 device=HTP0 ctx=4096 maxTokens=64 greedy=true lookahead=0 mode=replay k=4 entries=65536 tree=false capture=false fill=0 loadMs=1730 ms=1021 promptTokens=21 tokens=32 ttftMs=206.769844 decodeTps=38.93432208894705 ids=597,13422,48334,304,13927,1227,1910,20,18987,61763,24481,296,267,58018,7175,20,56698,36328,309,14617,25347,310,308,5613,890,5747,12088,309,57389,3149,1993,22
+12-27 20:01:50.462 14518 14541 I GetoUiBench: PROBE_TEXT label=lfm3_htp_mm1 chars=167

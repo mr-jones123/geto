@@ -1,0 +1,3 @@
+--------- beginning of main
+12-26 21:50:47.077 11771 11785 I GetoUiBench: FIXTURE oversized pass=1 reply=Stopped on round 1: write_file was truncated at the context limit after 900 of 900 output tokens (prompt 15484 of 16384 tokens, 900 remaining). The write does not fit in the output space, so it was no
+12-26 21:50:47.082 11771 11785 I GetoUiBench: FIXTURE fit pass=1

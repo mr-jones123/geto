@@ -30,7 +30,7 @@ class Agent(
 
     suspend fun turn(history: MutableList<Message>, userText: String): String {
         history += Message(Role.USER, userText)
-        repeat(maxRounds) {
+        for (round in 1..maxRounds) {
             val prompt = listOf(Message(Role.SYSTEM, system)) + history
             val reply = llm.generate(prompt, specs, maxTokens, enableThinking) {
                 onEvent(AgentEvent.Token(it))
@@ -38,6 +38,12 @@ class Agent(
             if (reply.toolCalls.isEmpty()) {
                 history += Message(Role.ASSISTANT, reply.content)
                 return reply.content.trim()
+            }
+            val exhausted = exhaustedWrite(reply)
+            if (exhausted != null) {
+                val stop = exhaustedWriteMessage(round, reply)
+                history += Message(Role.ASSISTANT, stop)
+                return stop
             }
             history += Message(Role.ASSISTANT, reply.content, toolCalls = reply.toolCalls, reasoning = reply.reasoning)
             for (invocation in reply.toolCalls) {
@@ -71,5 +77,29 @@ class Agent(
         val stop = "Stopped after $maxRounds rounds without an answer."
         history += Message(Role.ASSISTANT, stop)
         return stop
+    }
+
+    /** A write whose arguments were cut by a truncated generation, so running it could save partial data. */
+    private fun exhaustedWrite(reply: Reply): ToolInvocation? {
+        if (!reply.truncated) return null
+        return reply.toolCalls.firstOrNull { call ->
+            if (call.name != "write_file") return@firstOrNull false
+            val spec = tools.firstOrNull { it.spec.name == call.name }?.spec ?: return@firstOrNull true
+            val args = Wire.argsMap(call.arguments)
+            spec.args.any { it.required && args[it.name] == null }
+        }
+    }
+
+    private fun exhaustedWriteMessage(round: Int, reply: Reply): String {
+        val remaining = if (reply.contextTokens > 0) {
+            (reply.contextTokens - reply.promptTokens).coerceAtLeast(0)
+        } else {
+            reply.outputBudget
+        }
+        val limit = if (reply.contextLimited) "context limit" else "output limit"
+        return "Stopped on round $round: write_file was truncated at the $limit after " +
+            "${reply.generatedTokens} of ${reply.outputBudget} output tokens " +
+            "(prompt ${reply.promptTokens} of ${reply.contextTokens} tokens, $remaining remaining). " +
+            "The write does not fit in the output space, so it was not run and will not be retried."
     }
 }

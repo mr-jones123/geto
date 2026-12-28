@@ -101,7 +101,9 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
                     onOpenHub = viewModel::openHub,
                     device = state.device,
                     draftName = state.draftName,
+                    lookaheadEnabled = state.lookaheadEnabled,
                     onCycleDevice = viewModel::cycleDevice,
+                    onToggleLookahead = viewModel::toggleLookahead,
                 )
                 state.perf?.let { perf ->
                     Text(
@@ -123,7 +125,9 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(vertical = 8.dp),
                         ) {
-                            items(state.messages) { message -> MessageRow(message) }
+                            items(state.messages) { message ->
+                                MessageRow(message, onSavePreviewHtml = viewModel::saveAndPreviewHtml)
+                            }
                             if (state.streaming.isNotBlank()) {
                                 item { MessageRow(ChatMessage(ChatRole.ASSISTANT, state.streaming)) }
                             }
@@ -144,11 +148,14 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
         HubDialog(
             repo = state.hubRepo,
             files = state.hubFiles,
+            localModels = state.localModels,
+            activeModelName = state.modelName,
             busy = state.hubBusy,
             error = state.hubError,
             progress = state.hubProgress,
             onBrowse = viewModel::browseRepo,
             onDownload = viewModel::downloadHf,
+            onSelectLocal = viewModel::selectLocalModel,
             onCancelDownload = viewModel::cancelDownload,
             onClose = viewModel::closeHub,
         )
@@ -166,7 +173,9 @@ private fun Header(
     onOpenHub: () -> Unit,
     device: String,
     draftName: String?,
+    lookaheadEnabled: Boolean,
     onCycleDevice: () -> Unit,
+    onToggleLookahead: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -200,6 +209,11 @@ private fun Header(
                 label = if (draftName != null) "$device + DFlash2" else "Device: $device",
                 active = draftName != null || device != "CPU",
                 onClick = onCycleDevice,
+            )
+            Chip(
+                label = if (lookaheadEnabled) "Lookahead: w16s3" else "Lookahead: Off",
+                active = lookaheadEnabled,
+                onClick = onToggleLookahead,
             )
         }
     }
@@ -271,7 +285,7 @@ private fun NoticeCard(notice: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun MessageRow(message: ChatMessage) {
+private fun MessageRow(message: ChatMessage, onSavePreviewHtml: ((String) -> Unit)? = null) {
     when (message.role) {
         ChatRole.USER -> Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             Surface(
@@ -286,12 +300,30 @@ private fun MessageRow(message: ChatMessage) {
                 )
             }
         }
-        ChatRole.ASSISTANT -> Text(
-            text = message.text,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
+        ChatRole.ASSISTANT -> {
+            val htmlSnippet = remember(message.text) {
+                if (onSavePreviewHtml != null) RichContent.extractFirstHtml(message.text) else null
+            }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (RichContent.hasRichContent(message.text)) {
+                    RichMessageView(message.text)
+                } else {
+                    Text(
+                        text = message.text,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                if (htmlSnippet != null && onSavePreviewHtml != null) {
+                    Row(modifier = Modifier.padding(top = 4.dp)) {
+                        FilledTonalButton(onClick = { onSavePreviewHtml(htmlSnippet) }) {
+                            Text("Save & Preview HTML")
+                        }
+                    }
+                }
+            }
+        }
         ChatRole.TOOL -> Text(
             text = message.text,
             modifier = Modifier.fillMaxWidth().padding(start = 2.dp),
@@ -300,6 +332,29 @@ private fun MessageRow(message: ChatMessage) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+@Composable
+private fun RichMessageView(text: String) {
+    val html = remember(text) { RichContent.renderHtml(text) }
+    AndroidView(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
+        factory = { context ->
+            WebView(context).apply {
+                settings.javaScriptEnabled = false
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+            }
+        },
+        update = { web ->
+            if (web.tag != html) {
+                web.tag = html
+                web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+            }
+        },
+    )
 }
 
 @Composable

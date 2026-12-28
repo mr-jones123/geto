@@ -1,0 +1,6 @@
+--------- beginning of main
+12-26 21:49:39.310 I/geto    ( 9216): backends loaded: 3, devices: 3
+12-26 21:49:41.967 I/GetoPerf( 9216): GEN device=HTP0 tokens=19 ttftMs=111.9 decodeTps=13.19 totalMs=1476.5 promptTokens=45 contextTokens=2048 outputBudget=32 truncated=false
+12-26 21:49:41.970 I/GetoPerf( 9216): GEN device=HTP0 tokens=0 ttftMs=0.3 decodeTps=0.00 totalMs=0.3 promptTokens=45 contextTokens=2048 outputBudget=32 truncated=false
+12-26 21:49:42.223 I/GetoPerf( 9216): GEN device=HTP0 tokens=0 ttftMs=0.4 decodeTps=0.00 totalMs=0.4 promptTokens=45 contextTokens=2048 outputBudget=32 truncated=false
+12-26 21:49:42.223 I/GetoUiBench( 9216): CANCEL_PROBE label=cancel-probe maxTokens=32 baseline=19 cancelled=0 restarted=0 match=false prefix=true

@@ -1,0 +1,38 @@
+--------- beginning of main
+12-26 20:39:06.262 I/geto    (16740): backends loaded: 3, devices: 3
+12-26 20:39:08.155 I/geto    (16740): PREDICTION head copied layer=22 n_embd=3072 n_vocab=166144 type=q6_K bytes=418682880 ms=693.2
+12-26 20:39:11.330 I/geto    (16740): LOOKSER n=3045 token=11070 emitted=1
+12-26 20:39:11.564 I/geto    (16740): LOOKSER n=3046 token=322 emitted=2
+12-26 20:39:11.801 I/geto    (16740): LOOKSER n=3047 token=609 emitted=3
+12-26 20:39:12.041 I/geto    (16740): LOOKSER n=3048 token=2309 emitted=4
+12-26 20:39:12.281 I/geto    (16740): LOOKSER n=3049 token=10344 emitted=5
+12-26 20:39:12.521 I/geto    (16740): LOOKSER n=3050 token=689 emitted=6
+12-26 20:39:12.762 I/geto    (16740): LOOKSER n=3051 token=261 emitted=7
+12-26 20:39:13.000 I/geto    (16740): LOOKSER n=3052 token=11731 emitted=8
+12-26 20:39:13.239 I/geto    (16740): LOOKSER n=3053 token=288 emitted=9
+12-26 20:39:13.479 I/geto    (16740): LOOKSER n=3054 token=73914 emitted=10
+12-26 20:39:13.722 I/geto    (16740): LOOKSER n=3055 token=152382 emitted=11
+12-26 20:39:13.963 I/geto    (16740): LOOKSER n=3056 token=13 emitted=12
+12-26 20:39:14.206 I/geto    (16740): LOOKSER n=3057 token=13 emitted=13
+12-26 20:39:14.445 I/geto    (16740): LOOKSTEP n=3058 drafts=1 accepted=1 extra=152378 extraEog=0 commitExtra=1 emitted=13
+12-26 20:39:14.928 I/geto    (16740): LOOKSER n=3060 token=48525 emitted=16
+12-26 20:39:15.165 I/geto    (16740): LOOKSER n=3061 token=11731 emitted=17
+12-26 20:39:15.407 I/geto    (16740): LOOKSER n=3062 token=288 emitted=18
+12-26 20:39:15.647 I/geto    (16740): LOOKSER n=3063 token=73914 emitted=19
+12-26 20:39:15.887 I/geto    (16740): LOOKSER n=3064 token=5679 emitted=20
+12-26 20:39:16.130 I/geto    (16740): LOOKSER n=3065 token=7200 emitted=21
+12-26 20:39:16.370 I/geto    (16740): LOOKSER n=3066 token=152363 emitted=22
+12-26 20:39:16.610 I/geto    (16740): LOOKSER n=3067 token=51573 emitted=23
+12-26 20:39:16.849 I/geto    (16740): LOOKSER n=3068 token=21952 emitted=24
+12-26 20:39:17.090 I/geto    (16740): LOOKSER n=3069 token=297 emitted=25
+12-26 20:39:17.330 I/geto    (16740): LOOKSER n=3070 token=15389 emitted=26
+12-26 20:39:17.571 I/geto    (16740): LOOKSER n=3071 token=2517 emitted=27
+12-26 20:39:17.818 I/geto    (16740): LOOKSER n=3072 token=298 emitted=28
+12-26 20:39:18.063 I/geto    (16740): LOOKSER n=3073 token=43567 emitted=29
+12-26 20:39:18.303 I/geto    (16740): LOOKSER n=3074 token=58669 emitted=30
+12-26 20:39:18.546 I/geto    (16740): LOOKSER n=3075 token=9479 emitted=31
+12-26 20:39:18.784 I/geto    (16740): LOOKSER n=3076 token=13 emitted=32
+12-26 20:39:18.928 I/geto    (16740): LOOKAHEAD rows=2 mode=1 k=4 steps=31 committed=32 drafts=1 accepted=1 rejected=0 rowsSpent=32 prefillTokens=0 msLookup=5.3 msBatch=3118.3 msLogits=0.2 msRollback=0.0 msPrefill=2925.5 msHead=4714.8 msHidden=0.0 msSetup=693.3 msTotal=7699.6 entries=1787 tableBytes=322304 predictions=33 published=496
+12-26 20:39:18.929 I/GetoPerf(16740): GEN device=HTP0 tokens=32 ttftMs=3769.2 decodeTps=4.03 totalMs=11468.8 promptTokens=3045 contextTokens=8192 outputBudget=32 truncated=true
+12-26 20:39:18.931 I/GetoUiBench(16740): PROBE label=long-pred2 device=HTP0 ctx=8192 maxTokens=32 greedy=true lookahead=2 mode=prediction k=4 entries=65536 tree=false fill=300 loadMs=1190 ms=11479 promptTokens=3045 tokens=32 ttftMs=3769.186405 decodeTps=4.026159485520509 ids=11070,322,609,2309,10344,689,261,11731,288,73914,152382,13,13,454,152378,48525,11731,288,73914,5679,7200,152363,51573,21952,297,15389,2517,298,43567,58669,9479,13
+12-26 20:39:18.931 I/GetoUiBench(16740): PROBE_TEXT label=long-pred2 chars=164

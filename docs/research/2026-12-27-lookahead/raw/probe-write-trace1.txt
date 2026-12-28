@@ -1,0 +1,22 @@
+family policy rows_budget records  tokens   steps steps_saved    rows  tok/row accepted  acc/row rejected  entries  est_bytes
+html   serial           -       1     768     768           0     768    1.000        0    0.000        0        0          0
+html   chain            2       1     768     559         209     768    1.000      210    0.273        0    18125     817492
+html   tree             2       1     768     559         209     768    1.000      210    0.273        0    18125     817492
+html   chain            4       1     768     464         304     881    0.872      305    0.346      113    18125     817492
+html   tree             4       1     768     464         304     881    0.872      305    0.346      113    18125     817492
+html   chain            8       1     768     430         338    1193    0.644      339    0.284      425    18125     817492
+html   tree             8       1     768     430         338    1193    0.644      339    0.284      425    18125     817492
+html   chain           16       1     768     412         356    1816    0.423      357    0.197     1048    18125     817492
+html   tree            16       1     768     412         356    1816    0.423      357    0.197     1048    18125     817492
+css    serial           -       1     750     750           0     750    1.000        0    0.000        0        0          0
+css    chain            2       1     750     549         201     750    1.000      201    0.268        0    26305    1206920
+css    tree             2       1     750     549         201     750    1.000      201    0.268        0    26305    1206920
+css    chain            4       1     750     443         307     902    0.831      307    0.340      152    26305    1206920
+css    tree             4       1     750     443         307     902    0.831      307    0.340      152    26305    1206920
+css    chain            8       1     750     410         340    1348    0.556      340    0.252      598    26305    1206920
+css    tree             8       1     750     410         340    1348    0.556      340    0.252      598    26305    1206920
+css    chain           16       1     750     405         345    2341    0.320      346    0.148     1591    26305    1206920
+css    tree            16       1     750     405         345    2341    0.320      346    0.148     1591    26305    1206920
+mode=replay max_suffix=16 max_entries=65536
+html: records=1 proxy_records=0 chain_saves_steps=356 tree_saves_steps=356
+css: records=1 proxy_records=0 chain_saves_steps=345 tree_saves_steps=345

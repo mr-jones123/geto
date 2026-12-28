@@ -29,9 +29,10 @@ import io.github.mrjones123.geto.llm.NativeLlama
 import io.github.mrjones123.geto.llm.deviceOptions
 import io.github.mrjones123.geto.llm.findDraft
 import io.github.mrjones123.geto.preview.Preview
+import io.github.mrjones123.geto.project.DirectoryProject
 import io.github.mrjones123.geto.project.Project
 import io.github.mrjones123.geto.project.SafProject
-import io.github.mrjones123.geto.shell.TermuxShell
+import io.github.mrjones123.geto.shell.LocalShell
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -68,6 +69,8 @@ data class ChatUiState(
     val devices: List<String> = emptyList(),
     val draftName: String? = null,
     val perf: String? = null,
+    val localModels: List<File> = emptyList(),
+    val lookaheadEnabled: Boolean = false,
 )
 
 data class HfProgress(val path: String, val bytes: Long, val total: Long)
@@ -76,12 +79,13 @@ data class HfProgress(val path: String, val bytes: Long, val total: Long)
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("geto", Context.MODE_PRIVATE)
     private val llm = NativeLlama(application.applicationInfo.nativeLibraryDir)
-    private val shell = TermuxShell(application)
+    private val shell = LocalShell(application.applicationInfo.nativeLibraryDir, File(application.filesDir, "bin"))
+    private val modelsDir = File(application.filesDir, "models")
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
-    private val downloads = HfDownloader(http, File(application.filesDir, "models"))
+    private val downloads = HfDownloader(http, modelsDir)
     private val history = mutableListOf<Message>()
     private var project: Project? = null
     private var preview: Preview? = null
@@ -96,12 +100,76 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val wanted = prefs.getString(KEY_DEVICE, null) ?: DEVICE_CPU
         val chosen = if (wanted in available) wanted else DEVICE_CPU
         applyDevice(chosen)
-        _state.update { it.copy(device = chosen, devices = available) }
-        prefs.getString(KEY_FOLDER, null)?.let { saved ->
-            runCatching { Uri.parse(saved) }.getOrNull()?.let(::openFolder)
+        val savedLookahead = prefs.getBoolean(KEY_LOOKAHEAD, false)
+        applyLookahead(savedLookahead)
+        _state.update { it.copy(device = chosen, devices = available, localModels = listLocalModels(), lookaheadEnabled = savedLookahead) }
+        val savedFolder = prefs.getString(KEY_FOLDER, null)?.let { runCatching { Uri.parse(it) }.getOrNull() }
+        if (savedFolder != null) {
+            openFolder(savedFolder)
+        }
+        if (project == null) {
+            openDefaultWorkspace()
         }
         val savedModel = prefs.getString(KEY_MODEL, null)
         if (savedModel != null && File(savedModel).isFile) loadModel(savedModel)
+    }
+
+    private fun listLocalModels(): List<File> =
+        modelsDir.listFiles()?.filter { it.isFile && it.name.endsWith(".gguf", ignoreCase = true) }?.sortedBy { it.name }.orEmpty()
+
+    private fun openDefaultWorkspace() {
+        val dir = File(getApplication<Application>().filesDir, "projects/default").apply { mkdirs() }
+        val opened = DirectoryProject(dir)
+        project = opened
+        preview?.close()
+        val next = Preview(opened)
+        preview = next
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch {
+            next.url.collect { url -> _state.update { it.copy(previewUrl = url) } }
+        }
+        _state.update { it.copy(folderName = "default") }
+    }
+
+    private fun applyLookahead(enabled: Boolean) {
+        if (enabled) {
+            NativeLlama.setEnv("GETO_LOOKAHEAD_MIN_SUFFIX", "3")
+            llm.greedy = true
+            llm.lookaheadRows = 16
+            llm.lookaheadMode = "replay"
+        } else {
+            llm.greedy = false
+            llm.lookaheadRows = 0
+        }
+    }
+
+    fun toggleLookahead() {
+        val next = !_state.value.lookaheadEnabled
+        prefs.edit().putBoolean(KEY_LOOKAHEAD, next).apply()
+        applyLookahead(next)
+        _state.update { it.copy(lookaheadEnabled = next) }
+    }
+
+    fun selectLocalModel(file: File) {
+        if (!file.isFile) return
+        prefs.edit().putString(KEY_MODEL, file.absolutePath).apply()
+        _state.update { it.copy(hubOpen = false) }
+        loadModel(file.absolutePath)
+    }
+
+    fun saveAndPreviewHtml(html: String) {
+        val activeProject = project ?: return
+        val activePreview = preview ?: return
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    activeProject.write("index.html", html)
+                }
+                activePreview.show("index.html")
+            }.onFailure { e ->
+                _state.update { it.copy(notice = "Could not preview HTML: ${e.message}") }
+            }
+        }
     }
 
     /** Sets the backend before the next load: CPU for no offload, anything else for all layers. */
@@ -163,7 +231,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(loadingModel = true, notice = null, draftName = draft?.name) }
             runCatching { llm.load(path) }
                 .onSuccess {
-                    _state.update { it.copy(loadingModel = false, modelName = File(path).name) }
+                    _state.update { it.copy(loadingModel = false, modelName = File(path).name, localModels = listLocalModels()) }
                 }
                 .onFailure { e ->
                     _state.update {
@@ -174,7 +242,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openHub() {
-        _state.update { it.copy(hubOpen = true) }
+        _state.update { it.copy(hubOpen = true, localModels = listLocalModels()) }
     }
 
     fun closeHub() {
@@ -355,6 +423,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         private const val KEY_MODEL = "model"
         private const val KEY_FOLDER = "folder"
         private const val KEY_DEVICE = "device"
+        private const val KEY_LOOKAHEAD = "lookahead"
 
         private fun displayName(context: Context, uri: Uri): String {
             val queried = runCatching {

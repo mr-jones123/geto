@@ -1,0 +1,7 @@
+--------- beginning of main
+12-27 23:25:53.469 12783 12797 I geto    : ENV GETO_LOOKAHEAD_MIN_SUFFIX=3
+12-27 23:25:53.484 12783 12797 I geto    : backends loaded: 3, devices: 3
+12-27 23:25:58.169 12783 12801 I geto    : LOOKAHEAD rows=16 mode=0 k=4 gate=0.00 steps=37 batchCalls=37 gatedSerial=18 rollbacks=1 committed=49 drafts=15 accepted=12 rejected=3 rowsSpent=52 prefillTokens=0 msLookup=0.6 msBatch=2752.2 msLogits=32.1 msRollback=0.0 msPrefill=101.3 msHead=0.0 msHidden=0.0 msSetup=0.0 msTotal=2787.5 entries=1690 tableBytes=297440 predictions=0 published=0
+12-27 23:25:58.170 12783 12801 I GetoPerf: GEN device=HTP0 tokens=49 ttftMs=176.9 decodeTps=17.69 totalMs=2889.7 promptTokens=75 contextTokens=2048 outputBudget=256 truncated=false
+12-27 23:25:58.179 12783 12797 I GetoUiBench: PROBE label=nb_he07_w16s3 device=HTP0 ctx=2048 maxTokens=256 greedy=true lookahead=16 mode=replay k=4 entries=65536 tree=false capture=false fill=0 loadMs=1785 ms=2910 promptTokens=75 tokens=49 ttftMs=176.86651 decodeTps=17.693921088967006 ids=7255,8792,13,1537,2321,152386,57656,152374,152346,152382,1105,152363,288,152382,1105,152373,4229,1105,152382,13,264,1590,148134,9597,152374,1302,152374,513,152374,152381,152373,8717,483,152374,152362,1033,337,1056,152363,355,289,24128,152374,152346,152363,288,1033,13,7255
+12-27 23:25:58.179 12783 12797 I GetoUiBench: PROBE_TEXT label=nb_he07_w16s3 chars=115

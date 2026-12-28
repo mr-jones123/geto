@@ -1,0 +1,5 @@
+--------- beginning of main
+12-26 21:41:09.393 I/geto    (31626): backends loaded: 3, devices: 3
+12-26 21:41:11.974 I/GetoPerf(31626): GEN device=HTP0 tokens=19 ttftMs=111.1 decodeTps=13.26 totalMs=1468.6 promptTokens=45 contextTokens=2048 outputBudget=32 truncated=false
+12-26 21:41:11.976 I/GetoUiBench(31626): PROBE label=stab-short-3 device=HTP0 ctx=2048 maxTokens=32 greedy=true lookahead=0 mode=replay k=4 entries=65536 tree=false capture=false fill=0 loadMs=1107 ms=1476 promptTokens=45 tokens=19 ttftMs=111.092656 decodeTps=13.259448738418701 ids=152378,48525,11731,288,73914,12095,7200,152363,51573,21952,289,261,72758,5199,20679,415,106738,29750,152361
+12-26 21:41:11.976 I/GetoUiBench(31626): PROBE_TEXT label=stab-short-3 chars=109

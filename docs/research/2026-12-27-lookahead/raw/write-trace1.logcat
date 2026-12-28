@@ -1,0 +1,8 @@
+--------- beginning of main
+12-26 20:43:41.280 I/geto    (25826): backends loaded: 3, devices: 3
+12-26 20:43:42.405 I/GetoUiBench(25826): WRITE_CONFIG label=write-trace1 ctx=4096 threads=6 maxTokens=768 maxRounds=5 greedy=true lookahead=0 mode=replay device=HTP0
+12-26 20:44:45.103 I/GetoPerf(25826): GEN device=HTP0 tokens=768 ttftMs=465.3 decodeTps=12.33 totalMs=62690.6 promptTokens=632 contextTokens=4096 outputBudget=768 truncated=true
+12-26 20:45:51.482 I/GetoPerf(25826): GEN device=HTP0 tokens=750 ttftMs=159.9 decodeTps=11.31 totalMs=66370.4 promptTokens=1319 contextTokens=4096 outputBudget=768 truncated=false
+12-26 20:46:10.719 I/GetoPerf(25826): GEN device=HTP0 tokens=203 ttftMs=192.5 decodeTps=10.61 totalMs=19229.8 promptTokens=2108 contextTokens=4096 outputBudget=768 truncated=false
+12-26 20:46:10.739 I/GetoUiBench(25826): WRITE_DONE label=write-trace1 ms=148313 loadMs=1125 rounds=3 files=2 reply=Both files have been saved successfully:  1. **`index.html`** — A short bistro page containing:    - A **nav** with a br path=/storage/emulated/0/Android/data/io.github.mrjones123.geto/files/uibench-out/tokens.jsonl
+12-26 20:46:10.739 I/GetoUiBench(25826): WRITE_FILES index.html 1763 bytes | styles.css 1506 bytes

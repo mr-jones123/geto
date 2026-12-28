@@ -1,0 +1,5 @@
+--------- beginning of main
+12-27 23:26:46.428 15386 15400 I geto    : backends loaded: 3, devices: 3
+12-27 23:26:50.706 15386 15404 I GetoPerf: GEN device=HTP0 tokens=33 ttftMs=93.8 decodeTps=13.32 totalMs=2497.0 promptTokens=64 contextTokens=2048 outputBudget=256 truncated=false
+12-27 23:26:50.711 15386 15400 I GetoUiBench: PROBE label=nb_he10_ser device=HTP0 ctx=2048 maxTokens=256 greedy=true lookahead=0 mode=replay k=4 entries=65536 tree=false capture=false fill=0 loadMs=1769 ms=2514 promptTokens=64 tokens=33 ttftMs=93.757969 decodeTps=13.315157627209834 ids=7255,8792,13,1537,1275,152386,73565,152386,84338,152374,2488,152382,1105,152373,4229,483,152382,13,264,1590,6798,3346,4630,152361,13394,668,337,1006,289,2321,2159,13,7255
+12-27 23:26:50.711 15386 15400 I GetoUiBench: PROBE_TEXT label=nb_he10_ser chars=114

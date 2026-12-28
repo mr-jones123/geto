@@ -3,13 +3,17 @@ package io.github.mrjones123.geto.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -28,17 +32,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.mrjones123.geto.hub.HfFile
+import java.io.File
 
-/** Lists the GGUF files of a Hugging Face repository and downloads the one picked. */
+private val RECOMMENDED_REPOS = listOf(
+    "Nanbeige 4.3 3B" to "Nanbeige/Nanbeige4.3-3B-GGUF",
+    "LFM3 1.7B" to "LiquidAI/LFM3-1.7B-GGUF",
+    "LFM3 VL 2B" to "LiquidAI/LFM3-VL-2B-GGUF",
+    "Qwen 3.5 4B" to "unsloth/Qwen3.5-4B-GGUF",
+)
+
+/** Lists local models and downloadable GGUF files from Hugging Face repositories. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HubDialog(
     repo: String,
     files: List<HfFile>,
+    localModels: List<File>,
+    activeModelName: String?,
     busy: Boolean,
     error: String?,
     progress: HfProgress?,
     onBrowse: (String) -> Unit,
     onDownload: (HfFile) -> Unit,
+    onSelectLocal: (File) -> Unit,
     onCancelDownload: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -49,17 +65,77 @@ fun HubDialog(
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Model from Hugging Face", style = MaterialTheme.typography.titleMedium)
+                    Text("Models & Hugging Face", style = MaterialTheme.typography.titleMedium)
                     TextButton(onClick = onClose) { Text("Close") }
                 }
-                var text by remember { mutableStateOf(repo) }
+
+                if (localModels.isNotEmpty()) {
+                    Text(
+                        "Downloaded on phone",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        for (file in localModels) {
+                            val active = file.name == activeModelName
+                            Surface(
+                                onClick = { if (progress == null) onSelectLocal(file) },
+                                shape = RoundedCornerShape(50),
+                                color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            ) {
+                                Text(
+                                    text = "${file.name} (${size(file.length())})",
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider()
+                }
+
+                var text by remember(repo) { mutableStateOf(repo) }
+                Text(
+                    "Quick presets",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for ((label, presetRepo) in RECOMMENDED_REPOS) {
+                        Surface(
+                            onClick = {
+                                if (!busy) {
+                                    text = presetRepo
+                                    onBrowse(presetRepo)
+                                }
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Text(
+                                text = label,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

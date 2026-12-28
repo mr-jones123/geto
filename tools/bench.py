@@ -274,6 +274,14 @@ def _on_spec(line: str, acc: dict) -> None:
     acc["speed"]["spec"] = parse_kv("tokens=" + line.split("spec tokens=", 1)[1])
 
 
+def _on_lookahead(line: str, acc: dict) -> None:
+    acc["speed"].setdefault("lookaheads", []).append(parse_kv(line.split("LOOKAHEAD ", 1)[1]))
+
+
+def _on_probe(line: str, acc: dict) -> None:
+    acc["speed"].setdefault("probes", []).append(parse_kv(line.split("PROBE ", 1)[1]))
+
+
 def _on_d1(line: str, acc: dict) -> None:
     rec = parse_kv(line.split("D1EVAL_SUMMARY", 1)[1])
     acc["quality"]["d1"] = rec
@@ -287,6 +295,8 @@ HANDLERS = (
     ("GEN device=", _on_gen),
     ("D1EVAL_SUMMARY", _on_d1),
     ("spec tokens=", _on_spec),
+    ("LOOKAHEAD ", _on_lookahead),
+    ("PROBE label=", _on_probe),
 )
 
 
@@ -443,6 +453,74 @@ def tcell(r: dict) -> str:
     return f"peak {peak[1]['peak']:.1f} C ({peak[1]['peak_zone']}), " + ", ".join(parts)
 
 
+LOOKAHEAD_COUNT_KEYS = ("steps", "committed", "drafts", "accepted", "rejected", "rowsSpent")
+LOOKAHEAD_MS_KEYS = (
+    "msLookup",
+    "msBatch",
+    "msLogits",
+    "msRollback",
+    "msPrefill",
+    "msHead",
+    "msHidden",
+    "msSetup",
+)
+LOOKAHEAD_HEADER = (
+    "| run | mode/k | " + " | ".join(LOOKAHEAD_COUNT_KEYS) + " | "
+    + "/".join(LOOKAHEAD_MS_KEYS) + " | entries | tableBytes |",
+    "| --- | --- | " + " | ".join("---:" for _ in LOOKAHEAD_COUNT_KEYS) + " | --- | ---: | ---: |",
+)
+PROBE_HEADER = (
+    "| run | mode | k | lookahead | tokens | promptTokens | ms | ttftMs | decodeTps |",
+    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+)
+
+
+def _lookahead_totals(records: list[dict]) -> dict[str, float]:
+    keys = LOOKAHEAD_COUNT_KEYS + LOOKAHEAD_MS_KEYS + ("entries", "tableBytes")
+    out = {k: sum(x.get(k, 0) for x in records) for k in keys}
+    out["entries"] = max((x.get("entries", 0) for x in records), default=0)
+    out["tableBytes"] = max((x.get("tableBytes", 0) for x in records), default=0)
+    return out
+
+
+def _lookahead_row(label: str, records: list[dict]) -> str:
+    totals = _lookahead_totals(records)
+    modes = sorted({f"{x.get('mode', 0)}/k{x.get('k', 0)}" for x in records})
+    counts = [str(totals[k]) for k in LOOKAHEAD_COUNT_KEYS]
+    ms = "/".join(f"{totals[k]:.0f}" for k in LOOKAHEAD_MS_KEYS)
+    tail = f"{totals['entries']} | {totals['tableBytes']}"
+    return f"| {label} | {','.join(modes)} | " + " | ".join(counts) + f" | {ms} | {tail} |"
+
+
+def _lookahead_rows(runs: list[dict]) -> list[str]:
+    rows = [
+        _lookahead_row(r["label"], r.get("speed", {}).get("lookaheads", []))
+        for r in runs
+        if r.get("speed", {}).get("lookaheads")
+    ]
+    if not rows:
+        return []
+    return ["", "## Lookahead replay", "", *LOOKAHEAD_HEADER, *rows]
+
+
+def _probe_row(label: str, probe: dict) -> str:
+    return (
+        f"| {label} | {probe.get('mode', 'n/a')} | {probe.get('k', 0)} | {probe.get('lookahead', 0)} | "
+        f"{probe.get('tokens', 0)} | {probe.get('promptTokens', 0)} | {probe.get('ms', 0)} | "
+        f"{probe.get('ttftMs', 0):.1f} | {probe.get('decodeTps', 0):.2f} |"
+    )
+
+
+def _probe_rows(runs: list[dict]) -> list[str]:
+    rows = []
+    for r in runs:
+        for probe in r.get("speed", {}).get("probes", []):
+            rows.append(_probe_row(r["label"], probe))
+    if not rows:
+        return []
+    return ["", "## Fixed-context probes", "", *PROBE_HEADER, *rows]
+
+
 def _report_sections(runs: list[dict]) -> list[str]:
     lines = ["# Benchmark report", ""]
     info = runs[0].get("device_info", {}).get("props", [])
@@ -460,6 +538,8 @@ def _report_sections(runs: list[dict]) -> list[str]:
         peak = max((v["peak"] for v in th.values()), default=0)
         zones = ", ".join(f"{g} {v['peak']:.1f}" for g, v in sorted(th.items(), key=lambda kv: -kv[1]["peak"])[:4])
         lines.append(f"| {r['label']} | {peak:.1f} C | {zones} |")
+    lines += _lookahead_rows(runs)
+    lines += _probe_rows(runs)
     lines += ["", "## Aggregate", "", "| run | quality | speed | memory | energy | thermal |", "| --- | --- | --- | --- | --- | --- |"]
     for r in runs:
         lines.append(f"| {r['label']} | {qcell(r)} | {scell(r)} | {mcell(r)} | {bcell(r)} | {tcell(r)} |")

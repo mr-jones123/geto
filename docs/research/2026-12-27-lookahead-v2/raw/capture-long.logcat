@@ -1,0 +1,24 @@
+--------- beginning of main
+12-26 21:44:07.574 I/geto    (13897): backends loaded: 3, devices: 3
+12-26 21:44:09.517 I/geto    (13897): PREDICTION head copied layer=22 n_embd=3072 n_vocab=166144 type=q6_K bytes=418682880 ms=729.7
+12-26 21:44:12.574 I/geto    (13897): PREDICT pos=3045 topk=454:1,1472:2,1441:3,3231:4
+12-26 21:44:12.812 I/geto    (13897): PREDICT pos=3046 topk=322:1,392:2,152402:3,152440:4
+12-26 21:44:13.054 I/geto    (13897): PREDICT pos=3047 topk=609:1,261:2,588:3,269:4
+12-26 21:44:13.292 I/geto    (13897): PREDICT pos=3048 topk=2097:1,2309:2,1472:3,2921:4
+12-26 21:44:13.533 I/geto    (13897): PREDICT pos=3049 topk=10344:1,152363:2,152343:3,609:4
+12-26 21:44:13.778 I/geto    (13897): PREDICT pos=3050 topk=689:1,14993:2,10344:3,152343:4
+12-26 21:44:14.017 I/geto    (13897): PREDICT pos=3051 topk=261:1,284:2,6075:3,152346:4
+12-26 21:44:14.261 I/geto    (13897): PREDICT pos=3052 topk=38319:1,1472:2,40394:3,753:4
+12-26 21:44:14.508 I/geto    (13897): PREDICT pos=3053 topk=11731:1,152343:2,11058:3,310:4
+12-26 21:44:14.756 I/geto    (13897): PREDICT pos=3054 topk=520:1,436:2,13:3,994:4
+12-26 21:44:15.003 I/geto    (13897): PREDICT pos=3055 topk=152382:1,3521:2,6396:3,152361:4
+12-26 21:44:15.242 I/geto    (13897): PREDICT pos=3056 topk=13:1,1472:2,259:3,152343:4
+12-26 21:44:15.481 I/geto    (13897): PREDICT pos=3057 topk=13:1,152343:2,1472:3,326:4
+12-26 21:44:15.725 I/geto    (13897): PREDICT pos=3058 topk=454:1,1472:2,72737:3,753:4
+12-26 21:44:15.970 I/geto    (13897): PREDICT pos=3059 topk=471:1,152383:2,866:3,1472:4
+12-26 21:44:16.212 I/geto    (13897): PREDICT pos=3060 topk=1808:1,976:2,8621:3,15107:4
+12-26 21:44:16.453 I/geto    (13897): PREDICT pos=3061 topk=1808:1,339:2,48525:3,11731:4
+12-26 21:44:16.453 I/geto    (13897): CAPTURE mode=capture-only committed=16 msHead=2456.2 msHidden=0.0 msSetup=729.7
+12-26 21:44:16.454 I/GetoPerf(13897): GEN device=HTP0 tokens=16 ttftMs=3790.2 decodeTps=3.87 totalMs=7668.4 promptTokens=3045 contextTokens=8192 outputBudget=16 truncated=true
+12-26 21:44:16.456 I/GetoUiBench(13897): PROBE label=capture-long device=HTP0 ctx=8192 maxTokens=16 greedy=true lookahead=0 mode=replay k=4 entries=65536 tree=false capture=true fill=300 loadMs=1203 ms=7679 promptTokens=3045 tokens=16 ttftMs=3790.176613 decodeTps=3.8677102894557454 ids=11070,322,609,2309,10344,689,261,11731,288,73914,152382,13,13,454,152378,48525
+12-26 21:44:16.456 I/GetoUiBench(13897): PROBE_TEXT label=capture-long chars=69

@@ -1,0 +1,54 @@
+{
+  "device": {
+    "serial": "60eeb749",
+    "soc": "SM8750",
+    "os": "Android 16",
+    "mem_total_kb": 15519768
+  },
+  "model": {
+    "name": "Nanbeige4.3-3B-Q4_K_M.gguf",
+    "bytes": 2793675360,
+    "sha256": "13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8"
+  },
+  "revision": "3300838adcd1c4dc96cdf05ee06134a54f1389d0",
+  "apk_sha256": "dcfe2b35a0194eb58fb50a3dd0c80d54cd8506491468a1333b48324dd14949a6",
+  "test_apk_sha256": "772a547f55bb3723e6739f5c278cc18dae67ab6c76ae09ba07fe520d5fb99041",
+  "libgeto_sha256": "24844f376e5757777afd13ef567bc7a8c38c084908ec6d29c9f3513bc84bb043",
+  "settings": {
+    "device": "HTP0",
+    "threads": 6,
+    "thinking": false,
+    "greedy": true,
+    "dflash": null
+  },
+  "notes": [
+    "Screen/capture runs used the build before the cache-exact restart fix; final APK hash is after that fix; fixed path is unused by those runs."
+  ],
+  "run_labels": [
+    "cancel-probe",
+    "cancel-probe2",
+    "capture-long",
+    "capture-long32",
+    "capture-short",
+    "capture-short32",
+    "domain-1",
+    "screen-2048-serial",
+    "screen-2048-serial-w2",
+    "screen-2048-serial-w2-w4",
+    "screen-2048-serial-w2-w4-w8",
+    "screen-512-serial",
+    "screen-512-serial-w2",
+    "screen-512-serial-w2-w4",
+    "screen-512-serial-w2-w4-w8",
+    "screen-8192-serial",
+    "stab-long-1",
+    "stab-long-2",
+    "stab-long-3",
+    "stab-repeat-1",
+    "stab-repeat-2",
+    "stab-repeat-3",
+    "stab-short-1",
+    "stab-short-2",
+    "stab-short-3"
+  ]
+}
