@@ -551,9 +551,17 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
         return 0;
     }
     llama_context_params cp = llama_context_default_params();
-    cp.n_ctx = static_cast<uint32_t>(nCtx);
-    cp.n_batch = is_decision ? static_cast<uint32_t>(nCtx) : 512;
-    cp.n_ubatch = is_decision ? static_cast<uint32_t>(nCtx) : 512;
+    uint32_t effectiveCtx = static_cast<uint32_t>(nCtx);
+    const int32_t modelLayers = llama_model_n_layer(model);
+    const int loopCount = std::atoi(metaStr(model, "nanbeige.loop_count").c_str());
+    if (offloadRequested && !is_decision && (modelLayers >= 64 || loopCount >= 4) && effectiveCtx > 2048) {
+        LOGI("capping n_ctx %u -> 2048 for %d-layer (%d-loop) offloaded model to fit DSP IOVA",
+             effectiveCtx, modelLayers, loopCount);
+        effectiveCtx = 2048;
+    }
+    cp.n_ctx = effectiveCtx;
+    cp.n_batch = is_decision ? effectiveCtx : 512;
+    cp.n_ubatch = is_decision ? effectiveCtx : 512;
     cp.n_outputs_max = is_decision ? 1 : 0;
     cp.n_seq_max = 1;
     cp.n_threads = nThreads;
