@@ -531,6 +531,10 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
             }
         }
     }
+    if (offloadRequested) {
+        // Avoid mapping large host weight buffers into Hexagon's 32-bit FastRPC IOVA space (SM8650 v75).
+        mp.no_host = true;
+    }
     llama_model * model = llama_model_load_from_file(file.c_str(), mp);
     if (model == nullptr) {
         LOGE("could not load the model from %s", file.c_str());
@@ -609,6 +613,7 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
             // devices vector leaves the draft's mparams.devices null, which is hybrid placement.
             std::string draftDevice = "cpu";
             if (gpuLayers > 0 && offloadRequested) {
+                cparams.no_host = true;
                 cparams.n_gpu_layers = gpuLayers;
                 if (pin != nullptr && !hybrid) {
                     // the draft is pinned to the resolved target device
@@ -1953,6 +1958,7 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeGenerate(
     s->last_generated_tokens = 0;
     s->last_truncated = false;
     s->last_context_limited = (nCtx - n) < maxTokens;
+    try {
     if (s->spec) {
         return generate_speculative(env, s, tokens, budget, sink);
     }
@@ -2069,6 +2075,17 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeGenerate(
     s->last_generated_tokens = generatedCount;
     s->last_truncated = generatedCount >= budget && !sawEog && !wasCancelled;
     return toJava(env, out);
+    } catch (const std::exception & e) {
+        LOGE("nativeGenerate exception: %s", e.what());
+        llama_memory_clear(llama_get_memory(s->ctx), true);
+        s->cached.clear();
+        return toJava(env, std::string("Error: ") + e.what());
+    } catch (...) {
+        LOGE("nativeGenerate unknown native exception");
+        llama_memory_clear(llama_get_memory(s->ctx), true);
+        s->cached.clear();
+        return toJava(env, "Error: native inference failed.");
+    }
 }
 
 static jintArray toJIntArray(JNIEnv * env, const std::vector<llama_token> & ids) {
