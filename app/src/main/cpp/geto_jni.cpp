@@ -462,6 +462,9 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeInit(
             std::string adsp = dir +
                 ";/vendor/dsp/cdsp;/vendor/lib/rfsa/adsp;/system/lib/rfsa/adsp;/dsp";
             setenv("ADSP_LIBRARY_PATH", adsp.c_str(), 1);
+            // Cap each Hexagon static/dynamic buffer at 512 MiB (the default 1 GiB + 4 KiB
+            // alignment rounds to 0x40001000, which SM8650 v75 FastRPC rejects with -EINVAL).
+            setenv("GGML_HEXAGON_MBUF", "512M,512M", 0);
             ggml_backend_load_all_from_path(dir.c_str());
         }
         LOGI("backends loaded: %zu, devices: %zu", ggml_backend_reg_count(), ggml_backend_dev_count());
