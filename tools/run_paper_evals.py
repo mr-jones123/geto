@@ -111,7 +111,23 @@ def run_probe_one(port, name, model_path, prompt, device, ctx, max_tokens, looka
     return rec
 
 
+def load_decoder(tokenizer_path):
+    if not tokenizer_path or not os.path.isfile(tokenizer_path):
+        return lambda ids: ""
+    from tokenizers import Tokenizer
+    tok = Tokenizer.from_file(tokenizer_path)
+    return lambda ids: tok.decode(ids, skip_special_tokens=True) if ids else ""
+
+
+def strip_thinking(text):
+    t = re.sub(r"<think>[\s\S]*?</think>", "", text, flags=re.IGNORECASE)
+    if "</think>" in t.lower():
+        t = re.split(r"</think>", t, flags=re.IGNORECASE)[-1]
+    return t.strip()
+
+
 def grade_gsm(text, gold):
+    text = strip_thinking(text)
     m = re.search(r"####\s*\$?(-?[0-9][0-9,\.]*)", text)
     if m:
         val = m.group(1).replace(",", "")
@@ -125,6 +141,7 @@ def grade_gsm(text, gold):
 
 
 def grade_humaneval(raw_prompt, generated, test_code, entry_point):
+    generated = strip_thinking(generated)
     code = generated
     m = re.search(r"```(?:python)?\s*\n([\s\S]*?)```", generated)
     if m:
@@ -181,6 +198,7 @@ def run_paired_bench(args, kind):
     ds_file = os.path.join(DS_DIR, "gsm8k_50.json" if kind == "gsm8k" else "humaneval_50.json")
     items = json.load(open(ds_file))[: args.n]
     model_path = f"{MDIR}/{args.model}"
+    decode_ids = load_decoder(args.tokenizer)
     rows = []
     print(f"=== {kind.upper()} (N={len(items)}) on {args.model} ({args.device}) ===", flush=True)
     for item in items:
@@ -201,16 +219,19 @@ def run_paired_bench(args, kind):
         ser_ms, w16_ms = s.get("ms", 0.0), g.get("ms", 0.0)
         spd = (ser_ms / w16_ms) if w16_ms else 0.0
         exact = bool(s["ids"]) and s["ids"] == g["ids"]
+        s_text = decode_ids(s["ids"]) or s["text"]
+        g_text = decode_ids(g["ids"]) or g["text"]
         if kind == "gsm8k":
-            sp = grade_gsm(s["text"], item["gold"]) if s["text"] else False
-            gp = grade_gsm(g["text"], item["gold"]) if g["text"] else False
+            sp = grade_gsm(s_text, item["gold"]) if s_text else False
+            gp = grade_gsm(g_text, item["gold"]) if g_text else False
         else:
-            sp = grade_humaneval(item["raw_prompt"], s["text"], item["test"], item["entry_point"]) if s["text"] else False
-            gp = grade_humaneval(item["raw_prompt"], g["text"], item["test"], item["entry_point"]) if g["text"] else False
+            sp = grade_humaneval(item["raw_prompt"], s_text, item["test"], item["entry_point"]) if s_text else False
+            gp = grade_humaneval(item["raw_prompt"], g_text, item["test"], item["entry_point"]) if g_text else False
         row = {
             "id": tid, "ser_ms": ser_ms, "w16_ms": w16_ms, "speedup": round(spd, 4),
             "ser_tps": s.get("decodeTps"), "w16_tps": g.get("decodeTps"),
             "exact": exact, "ser_pass": sp, "w16_pass": gp, "la": g["la"],
+            "ser_text": s_text, "w16_text": g_text,
             "ser_npu_c": t_ser_post["npu_c"], "w16_npu_c": t_w16_post["npu_c"],
             "ser_cpu_c": t_ser_post["cpu_c"], "w16_cpu_c": t_w16_post["cpu_c"],
             "ser_mem_used_mb": t_ser_post["mem_used_mb"], "w16_mem_used_mb": t_w16_post["mem_used_mb"],
@@ -220,7 +241,7 @@ def run_paired_bench(args, kind):
         print(
             f"  [{tid}] ser={ser_ms:.0f}ms ({t_ser_post['npu_c']}C) "
             f"w16s3={w16_ms:.0f}ms ({t_w16_post['npu_c']}C) "
-            f"spd={spd:.2f}x exact={exact} mem={t_w16_post['mem_used_mb']}MB",
+            f"spd={spd:.2f}x exact={exact} pass={sp}/{gp} mem={t_w16_post['mem_used_mb']}MB",
             flush=True,
         )
 
@@ -276,6 +297,7 @@ def main():
         b.add_argument("--max-tokens", type=int, default=256)
         b.add_argument("--n", type=int, default=50)
         b.add_argument("--cooldown", type=int, default=3)
+        b.add_argument("--tokenizer", default="/Users/xy/models/tokenizers/nanbeige43_tokenizer.json")
         b.add_argument("--tag", default="qdc")
 
     h = sub.add_parser("hmx-parity")
