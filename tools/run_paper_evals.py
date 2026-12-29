@@ -27,6 +27,39 @@ def adb(port, args, timeout=1200):
     return r.returncode, r.stdout + r.stderr
 
 
+def sample_telemetry(port):
+    cmd = (
+        "cat /sys/class/thermal/thermal_zone34/temp /sys/class/thermal/thermal_zone35/temp "
+        "/sys/class/thermal/thermal_zone36/temp 2>/dev/null; echo ---; "
+        "cat /sys/class/thermal/thermal_zone29/temp /sys/class/thermal/thermal_zone30/temp 2>/dev/null; echo ---; "
+        "grep -E '^(MemTotal|MemAvailable):' /proc/meminfo 2>/dev/null"
+    )
+    _, out = adb(port, ["shell", cmd], timeout=15)
+    parts = out.split("---")
+    def parse_temps(chunk):
+        vals = []
+        for ln in chunk.splitlines():
+            ln = ln.strip()
+            if ln.isdigit():
+                v = float(ln)
+                vals.append(v / 1000.0 if v > 1000 else v)
+        return round(max(vals), 1) if vals else None
+    npu_c = parse_temps(parts[0]) if len(parts) > 0 else None
+    cpu_c = parse_temps(parts[1]) if len(parts) > 1 else None
+    mem_total_mb, mem_avail_mb = None, None
+    if len(parts) > 2:
+        for ln in parts[2].splitlines():
+            m = re.match(r"(MemTotal|MemAvailable):\s+(\d+)", ln)
+            if m:
+                mb = round(int(m.group(2)) / 1024.0, 1)
+                if m.group(1) == "MemTotal":
+                    mem_total_mb = mb
+                else:
+                    mem_avail_mb = mb
+    mem_used_mb = round(mem_total_mb - mem_avail_mb, 1) if (mem_total_mb and mem_avail_mb) else None
+    return {"npu_c": npu_c, "cpu_c": cpu_c, "mem_avail_mb": mem_avail_mb, "mem_used_mb": mem_used_mb}
+
+
 def summarize_speedups(rows):
     spds = sorted(r["speedup"] for r in rows if r.get("speedup", 0) > 0)
     if not spds:
@@ -152,13 +185,17 @@ def run_paired_bench(args, kind):
     print(f"=== {kind.upper()} (N={len(items)}) on {args.model} ({args.device}) ===", flush=True)
     for item in items:
         tid = item["id"]
+        t_ser_pre = sample_telemetry(args.port)
         s = run_probe_one(args.port, f"{tid}_ser", model_path, item["prompt"], args.device, args.ctx, args.max_tokens, 0)
+        t_ser_post = sample_telemetry(args.port)
         if args.cooldown > 0:
             time.sleep(args.cooldown)
+        t_w16_pre = sample_telemetry(args.port)
         g = run_probe_one(
             args.port, f"{tid}_w16s3", model_path, item["prompt"], args.device, args.ctx, args.max_tokens, 16,
             "GETO_LOOKAHEAD_MIN_SUFFIX=3",
         )
+        t_w16_post = sample_telemetry(args.port)
         if args.cooldown > 0:
             time.sleep(args.cooldown)
         ser_ms, w16_ms = s.get("ms", 0.0), g.get("ms", 0.0)
@@ -174,11 +211,25 @@ def run_paired_bench(args, kind):
             "id": tid, "ser_ms": ser_ms, "w16_ms": w16_ms, "speedup": round(spd, 4),
             "ser_tps": s.get("decodeTps"), "w16_tps": g.get("decodeTps"),
             "exact": exact, "ser_pass": sp, "w16_pass": gp, "la": g["la"],
+            "ser_npu_c": t_ser_post["npu_c"], "w16_npu_c": t_w16_post["npu_c"],
+            "ser_cpu_c": t_ser_post["cpu_c"], "w16_cpu_c": t_w16_post["cpu_c"],
+            "ser_mem_used_mb": t_ser_post["mem_used_mb"], "w16_mem_used_mb": t_w16_post["mem_used_mb"],
+            "ser_npu_pre_c": t_ser_pre["npu_c"], "w16_npu_pre_c": t_w16_pre["npu_c"],
         }
         rows.append(row)
-        print(f"  [{tid}] ser={ser_ms:.0f}ms w16s3={w16_ms:.0f}ms spd={spd:.2f}x exact={exact} pass={sp}/{gp}", flush=True)
+        print(
+            f"  [{tid}] ser={ser_ms:.0f}ms ({t_ser_post['npu_c']}C) "
+            f"w16s3={w16_ms:.0f}ms ({t_w16_post['npu_c']}C) "
+            f"spd={spd:.2f}x exact={exact} mem={t_w16_post['mem_used_mb']}MB",
+            flush=True,
+        )
 
     summary = summarize_speedups(rows)
+    for key in ("ser_npu_c", "w16_npu_c", "ser_cpu_c", "w16_cpu_c", "ser_mem_used_mb", "w16_mem_used_mb"):
+        vals = [r[key] for r in rows if r.get(key) is not None]
+        if vals:
+            summary[f"{key}_median"] = round(statistics.median(vals), 1)
+            summary[f"{key}_max"] = round(max(vals), 1)
     out_file = os.path.join(OUT_DIR, f"{kind}_{args.tag}_n{len(items)}.json")
     with open(out_file, "w") as f:
         json.dump({"model": args.model, "device": args.device, "summary": summary, "rows": rows}, f, indent=2)

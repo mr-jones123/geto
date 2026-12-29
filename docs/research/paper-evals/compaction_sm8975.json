@@ -1,0 +1,257 @@
+{
+  "device": "SM8975 (ac41dea9, Android 17, 15.6 GB RAM)",
+  "spotlight_model": "Qwen3.5-0.8B-Q4_K_M.gguf (12L read [3,7,11], CPU)",
+  "num_cases": 20,
+  "budget_tokens": 250,
+  "rss_spotlight_hwm_mb": 994.4,
+  "all_20": {
+    "head_tail": {
+      "auc": 0.5747,
+      "top5_hit": 0.45,
+      "recall5": 0.195,
+      "fold_recall": 0.511,
+      "avg_ms": 0.004
+    },
+    "bm25": {
+      "auc": 0.6681,
+      "top5_hit": 0.5,
+      "recall5": 0.359,
+      "fold_recall": 0.575,
+      "avg_ms": 2.2
+    },
+    "spotlight_q4": {
+      "auc": 0.9194,
+      "top5_hit": 0.85,
+      "recall5": 0.733,
+      "fold_recall": 0.842,
+      "avg_ms": 3192.3
+    }
+  },
+  "coding14_q4_auc": 0.8848,
+  "coding14_bm25_auc": 0.5739,
+  "coding14_ht_auc": 0.4953,
+  "multi6_q4_auc": 1.0,
+  "multi6_q4_fold_recall": 1.0,
+  "cases": [
+    {
+      "id": "py_timing_auth_semantic",
+      "category": "python_code",
+      "ht_auc": 0.731,
+      "ht_fold_rec": 1.0,
+      "bm25_auc": 0.5,
+      "bm25_fold_rec": 0.0,
+      "spot_auc": 0.756,
+      "spot_fold_rec": 0.0,
+      "spot_ms": 3731.0
+    },
+    {
+      "id": "py_cache_race_semantic",
+      "category": "python_code",
+      "ht_auc": 0.589,
+      "ht_fold_rec": 0.0,
+      "bm25_auc": 0.712,
+      "bm25_fold_rec": 0.5,
+      "spot_auc": 0.747,
+      "spot_fold_rec": 0.0,
+      "spot_ms": 2023.0
+    },
+    {
+      "id": "py_sql_pagination_semantic",
+      "category": "python_code",
+      "ht_auc": 0.355,
+      "ht_fold_rec": 0.0,
+      "bm25_auc": 0.48,
+      "bm25_fold_rec": 0.0,
+      "spot_auc": 0.875,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 2108.0
+    },
+    {
+      "id": "rs_deadlock_lock_order_semantic",
+      "category": "rust_code",
+      "ht_auc": 0.407,
+      "ht_fold_rec": 0.0,
+      "bm25_auc": 0.5,
+      "bm25_fold_rec": 0.0,
+      "spot_auc": 0.676,
+      "spot_fold_rec": 0.67,
+      "spot_ms": 1718.0
+    },
+    {
+      "id": "rs_utf8_slice_panic_semantic",
+      "category": "rust_code",
+      "ht_auc": 0.258,
+      "ht_fold_rec": 0.0,
+      "bm25_auc": 0.485,
+      "bm25_fold_rec": 0.0,
+      "spot_auc": 0.742,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 1759.0
+    },
+    {
+      "id": "rs_retry_backoff_overflow",
+      "category": "rust_code",
+      "ht_auc": 0.472,
+      "ht_fold_rec": 1.0,
+      "bm25_auc": 0.454,
+      "bm25_fold_rec": 1.0,
+      "spot_auc": 0.963,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 1708.0
+    },
+    {
+      "id": "pytest_log_buried_failure",
+      "category": "test_log",
+      "ht_auc": 0.639,
+      "ht_fold_rec": 0.67,
+      "bm25_auc": 0.92,
+      "bm25_fold_rec": 1.0,
+      "spot_auc": 0.944,
+      "spot_fold_rec": 0.67,
+      "spot_ms": 3114.0
+    },
+    {
+      "id": "cargo_test_log_buried_failure",
+      "category": "test_log",
+      "ht_auc": 0.446,
+      "ht_fold_rec": 0.67,
+      "bm25_auc": 0.272,
+      "bm25_fold_rec": 0.0,
+      "spot_auc": 0.913,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 2437.0
+    },
+    {
+      "id": "stacktrace_web_framework_noise",
+      "category": "stacktrace",
+      "ht_auc": 0.919,
+      "ht_fold_rec": 1.0,
+      "bm25_auc": 0.488,
+      "bm25_fold_rec": 0.0,
+      "spot_auc": 0.969,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 3277.0
+    },
+    {
+      "id": "stacktrace_rust_tokio_noise",
+      "category": "stacktrace",
+      "ht_auc": 0.514,
+      "ht_fold_rec": 0.33,
+      "bm25_auc": 0.986,
+      "bm25_fold_rec": 1.0,
+      "spot_auc": 0.991,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 3617.0
+    },
+    {
+      "id": "repo_file_list_oauth_semantic",
+      "category": "file_list",
+      "ht_auc": 0.218,
+      "ht_fold_rec": 0.0,
+      "bm25_auc": 0.5,
+      "bm25_fold_rec": 0.0,
+      "spot_auc": 1.0,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 1410.0
+    },
+    {
+      "id": "repo_file_list_k8s_tls_semantic",
+      "category": "file_list",
+      "ht_auc": 0.357,
+      "ht_fold_rec": 1.0,
+      "bm25_auc": 0.5,
+      "bm25_fold_rec": 1.0,
+      "spot_auc": 0.988,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 1199.0
+    },
+    {
+      "id": "transcript_compaction_port_decision",
+      "category": "transcript",
+      "ht_auc": 0.465,
+      "ht_fold_rec": 0.0,
+      "bm25_auc": 0.942,
+      "bm25_fold_rec": 1.0,
+      "spot_auc": 0.977,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 3881.0
+    },
+    {
+      "id": "transcript_compaction_schema_constraint",
+      "category": "transcript",
+      "ht_auc": 0.564,
+      "ht_fold_rec": 0.0,
+      "bm25_auc": 0.295,
+      "bm25_fold_rec": 0.0,
+      "spot_auc": 0.846,
+      "spot_fold_rec": 0.5,
+      "spot_ms": 3576.0
+    },
+    {
+      "id": "geto_kestrel_constraints",
+      "category": "multi_turn_agent",
+      "ht_auc": 0.786,
+      "ht_fold_rec": 0.8,
+      "bm25_auc": 0.873,
+      "bm25_fold_rec": 1.0,
+      "spot_auc": 1.0,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 4759.0
+    },
+    {
+      "id": "geto_sqlite_migration",
+      "category": "multi_turn_agent",
+      "ht_auc": 0.755,
+      "ht_fold_rec": 0.75,
+      "bm25_auc": 0.873,
+      "bm25_fold_rec": 1.0,
+      "spot_auc": 1.0,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 4690.0
+    },
+    {
+      "id": "geto_npu_thermal_budget",
+      "category": "multi_turn_agent",
+      "ht_auc": 0.755,
+      "ht_fold_rec": 0.75,
+      "bm25_auc": 0.978,
+      "bm25_fold_rec": 1.0,
+      "spot_auc": 1.0,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 4674.0
+    },
+    {
+      "id": "geto_oauth_redirect",
+      "category": "multi_turn_agent",
+      "ht_auc": 0.755,
+      "ht_fold_rec": 0.75,
+      "bm25_auc": 0.868,
+      "bm25_fold_rec": 1.0,
+      "spot_auc": 1.0,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 4701.0
+    },
+    {
+      "id": "geto_web_bundle_rules",
+      "category": "multi_turn_agent",
+      "ht_auc": 0.755,
+      "ht_fold_rec": 0.75,
+      "bm25_auc": 0.873,
+      "bm25_fold_rec": 1.0,
+      "spot_auc": 1.0,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 4681.0
+    },
+    {
+      "id": "geto_git_release_branch",
+      "category": "multi_turn_agent",
+      "ht_auc": 0.755,
+      "ht_fold_rec": 0.75,
+      "bm25_auc": 0.865,
+      "bm25_fold_rec": 1.0,
+      "spot_auc": 1.0,
+      "spot_fold_rec": 1.0,
+      "spot_ms": 4782.0
+    }
+  ]
+}

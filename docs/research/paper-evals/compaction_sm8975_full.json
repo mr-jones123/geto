@@ -1,0 +1,33 @@
+{
+  "num_cases": 20,
+  "budget_tokens": 250,
+  "rss_spotlight_hwm_mb": 994.4453125,
+  "rss_with_main_hwm_mb": 1990.1171875,
+  "gen_summary_avg_ms": 15641.763449,
+  "methods": {
+    "head_tail": {
+      "auc": 0.574718837828566,
+      "top5_hit": 0.45,
+      "recall5": 0.195,
+      "fold_recall": 0.5108333333333333,
+      "compression_pct": 62.758729230422986,
+      "avg_ms": 0.003531100000000001
+    },
+    "bm25": {
+      "auc": 0.6681141583548105,
+      "top5_hit": 0.5,
+      "recall5": 0.3591666666666667,
+      "fold_recall": 0.575,
+      "compression_pct": 62.55057136342356,
+      "avg_ms": 2.20377855
+    },
+    "spotlight_q4": {
+      "auc": 0.9193888731128681,
+      "top5_hit": 0.85,
+      "recall5": 0.7333333333333333,
+      "fold_recall": 0.8416666666666666,
+      "compression_pct": 62.739621666638186,
+      "avg_ms": 3415.07549105
+    }
+  }
+}

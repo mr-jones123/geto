@@ -167,7 +167,6 @@ class SpotlightBenchTest {
                         })
                     }
                 })
-                put("cases", JsonArray(caseJson))
             }
             Log.i(TAG, "BENCH_JSON $summary")
             Unit
