@@ -11,7 +11,10 @@ import androidx.lifecycle.viewModelScope
 import io.github.mrjones123.geto.agent.Agent
 import io.github.mrjones123.geto.agent.AgentEvent
 import io.github.mrjones123.geto.agent.DeleteFileTool
+import io.github.mrjones123.geto.agent.EditFileTool
+import io.github.mrjones123.geto.agent.GitTool
 import io.github.mrjones123.geto.agent.ListFilesTool
+import io.github.mrjones123.geto.agent.ScaffoldWebTool
 import io.github.mrjones123.geto.agent.Message
 import io.github.mrjones123.geto.agent.PreviewTool
 import io.github.mrjones123.geto.agent.Role
@@ -466,8 +469,11 @@ class ChatViewModel @JvmOverloads constructor(
             ListFilesTool(activeProject),
             ReadFileTool(activeProject),
             WriteFileTool(activeProject),
+            EditFileTool(activeProject),
             DeleteFileTool(activeProject),
             SearchFilesTool(activeProject),
+            GitTool(activeProject),
+            ScaffoldWebTool(activeProject),
             RunCommandTool(activeProject, shell),
             PreviewTool(activeProject, activePreview),
         )

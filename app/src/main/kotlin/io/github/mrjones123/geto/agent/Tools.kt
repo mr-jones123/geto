@@ -255,3 +255,118 @@ class PreviewTool(private val project: Project, private val preview: Preview) : 
         }
     }
 }
+
+
+/** Surgical exact-match search-and-replace edit in one file (avoids rewriting whole files). */
+class EditFileTool(private val project: Project) : Tool {
+    override val spec = ToolSpec(
+        name = "edit_file",
+        summary = "Replaces one exact text block in an existing file. Prefer this over write_file for edits " +
+            "so you don't rewrite the whole file.",
+        args = listOf(
+            ArgSpec("path", ArgType.LINE, required = true, note = "e.g. src/app.js"),
+            ArgSpec("old_text", ArgType.TEXT, required = true, note = "exact existing snippet to replace"),
+            ArgSpec("new_text", ArgType.TEXT, required = true, note = "replacement snippet"),
+        ),
+    )
+
+    override suspend fun run(args: Map<String, String>): ToolResult {
+        val path = args["path"] ?: return ToolResult("edit_file needs a path.", ok = false)
+        val oldText = args["old_text"] ?: return ToolResult("edit_file needs old_text.", ok = false)
+        val newText = args["new_text"].orEmpty()
+        if (oldText.isEmpty()) return ToolResult("old_text cannot be empty.", ok = false)
+        return try {
+            val current = project.read(path)
+            val first = current.indexOf(oldText)
+            if (first < 0) return ToolResult("old_text was not found in $path.", ok = false)
+            if (current.indexOf(oldText, startIndex = first + 1) >= 0) {
+                return ToolResult("old_text matched multiple places in $path. Include more surrounding context.", ok = false)
+            }
+            val updated = current.substring(0, first) + newText + current.substring(first + oldText.length)
+            project.write(path, updated)
+            ToolResult("Edited $path (${oldText.length} -> ${newText.length} chars).")
+        } catch (e: ProjectException) {
+            ToolResult(e.message ?: "Could not edit $path.", ok = false)
+        }
+    }
+}
+
+/** Runs pure-JVM Git commands (init, status, diff, add, commit, log, branch, checkout, pull, push). */
+class GitTool(
+    private val project: Project,
+    private val tokenProvider: () -> String? = { null },
+) : Tool {
+    override val spec = ToolSpec(
+        name = "git",
+        summary = "Runs Git in the project folder without Termux. Supports: init, status, diff, add, " +
+            "commit -m \"...\", log, branch, checkout -b <name>, clone, pull, push.",
+        args = listOf(
+            ArgSpec("command", ArgType.LINE, required = true, note = "e.g. status, add ., commit -m \"init\""),
+        ),
+    )
+
+    override suspend fun run(args: Map<String, String>): ToolResult {
+        val command = args["command"]?.trim().orEmpty()
+        if (command.isEmpty()) return ToolResult("git needs a command.", ok = false)
+        val root = project.realPath()
+            ?: return ToolResult("Git needs a local project folder (not a cloud SAF folder).", ok = false)
+        val (ok, output) = io.github.mrjones123.geto.git.GitRunner.run(java.io.File(root), command, tokenProvider())
+        return ToolResult(output, ok = ok)
+    }
+}
+
+/** Scaffolds a zero-build modern ES-Module web app ready for instant PreviewServer reload. */
+class ScaffoldWebTool(private val project: Project) : Tool {
+    override val spec = ToolSpec(
+        name = "scaffold_web",
+        summary = "Creates a clean zero-build ES-Module starter web project (index.html, src/styles.css, " +
+            "src/app.js, .gitignore) with no npm install needed. Call preview on index.html after editing.",
+        args = listOf(
+            ArgSpec("title", ArgType.LINE, required = false, note = "page title, default Geto App"),
+        ),
+    )
+
+    override suspend fun run(args: Map<String, String>): ToolResult {
+        val title = args["title"]?.trim().orEmpty().ifEmpty { "Geto App" }
+        return try {
+            project.write(
+                "index.html",
+                """
+                <!doctype html>
+                <html lang="en">
+                <head>
+                  <meta charset="utf-8" />
+                  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+                  <title>$title</title>
+                  <link rel="stylesheet" href="src/styles.css" />
+                </head>
+                <body>
+                  <div id="app"></div>
+                  <script type="module" src="src/app.js"></script>
+                </body>
+                </html>
+                """.trimIndent(),
+            )
+            project.write(
+                "src/styles.css",
+                """
+                :root { --bg: #0b0b0c; --fg: #f5f5f5; --muted: #a1a1aa; --card: #18181b; --line: #27272a; }
+                * { box-sizing: border-box; }
+                body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); }
+                main { max-width: 960px; margin: 0 auto; padding: 32px 20px; }
+                """.trimIndent(),
+            )
+            project.write(
+                "src/app.js",
+                """
+                const root = document.getElementById("app");
+                root.innerHTML = `<main><h1>$title</h1><p>Edit <code>src/app.js</code> and <code>src/styles.css</code>.</p></main>`;
+                """.trimIndent(),
+            )
+            project.write(".gitignore", "node_modules/\n.DS_Store\n")
+            ToolResult("Scaffolded zero-build ESM web starter: index.html, src/styles.css, src/app.js, .gitignore.")
+        } catch (e: ProjectException) {
+            ToolResult(e.message ?: "Could not scaffold project.", ok = false)
+        }
+    }
+}
