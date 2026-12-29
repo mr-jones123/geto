@@ -551,9 +551,56 @@ Java_io_github_mrjones123_geto_llm_NativeLlama_nativeLoad(
         return 0;
     }
     llama_context_params cp = llama_context_default_params();
-    uint32_t effectiveCtx = static_cast<uint32_t>(nCtx);
+    const int32_t trainCtx = llama_model_n_ctx_train(model);
+    uint32_t effectiveCtx = (nCtx > 0)
+        ? static_cast<uint32_t>(nCtx)
+        : static_cast<uint32_t>(trainCtx > 0 ? trainCtx : 4096);
     const int32_t modelLayers = llama_model_n_layer(model);
     const int loopCount = std::atoi(metaStr(model, "nanbeige.loop_count").c_str());
+
+    // RAM-aware KV cache sizing: on 8-12 GB Android phones, requesting a 128K trained context
+    // triggers Android's lmkd SIGKILL before llama_init_from_model can return nullptr.
+    if (!is_decision) {
+        uint64_t memAvailBytes = 0;
+        if (FILE * f = std::fopen("/proc/meminfo", "r")) {
+            char line[256];
+            while (std::fgets(line, sizeof(line), f)) {
+                unsigned long long kb = 0;
+                if (std::sscanf(line, "MemAvailable: %llu kB", &kb) == 1) {
+                    memAvailBytes = kb * 1024ULL;
+                    break;
+                }
+            }
+            std::fclose(f);
+        }
+        if (memAvailBytes > 0) {
+            const int32_t nHead = std::max(1, llama_model_n_head(model));
+            const int32_t nHeadKv = std::max(1, llama_model_n_head_kv(model));
+            const int32_t nEmbd = std::max(64, llama_model_n_embd(model));
+            const int32_t headDim = std::max(64, nEmbd / nHead);
+            const uint64_t effLayers = static_cast<uint64_t>(std::max(1, modelLayers))
+                * static_cast<uint64_t>(std::max(1, loopCount));
+            // K + V in fp16 (2 bytes each) per token across all logical layers.
+            const uint64_t bytesPerTok = effLayers * 2ULL * static_cast<uint64_t>(nHeadKv)
+                * static_cast<uint64_t>(headDim) * 2ULL;
+            // Reserve at most 30% of currently available RAM for KV cache (and leave >= 1.2 GB headroom).
+            const uint64_t headroom = 1200ULL * 1024ULL * 1024ULL;
+            const uint64_t safeBudget = (memAvailBytes > headroom)
+                ? std::min<uint64_t>((memAvailBytes * 30ULL) / 100ULL, memAvailBytes - headroom)
+                : (256ULL * 1024ULL * 1024ULL);
+            uint32_t ramMaxCtx = static_cast<uint32_t>(std::min<uint64_t>(
+                32768ULL, safeBudget / std::max<uint64_t>(1ULL, bytesPerTok)));
+            // Round down to a clean multiple of 512, minimum 2048.
+            ramMaxCtx = std::max<uint32_t>(2048u, (ramMaxCtx / 512u) * 512u);
+            if (effectiveCtx > ramMaxCtx) {
+                LOGI("RAM-aware cap: n_ctx %u -> %u (MemAvail=%.0fMB, bytesPerTok=%llu, effLayers=%llu)",
+                     effectiveCtx, ramMaxCtx, memAvailBytes / (1024.0 * 1024.0),
+                     (unsigned long long) bytesPerTok, (unsigned long long) effLayers);
+                effectiveCtx = ramMaxCtx;
+            }
+        }
+    }
+
     if (offloadRequested && !is_decision && (modelLayers >= 64 || loopCount >= 4) && effectiveCtx > 2048) {
         LOGI("capping n_ctx %u -> 2048 for %d-layer (%d-loop) offloaded model to fit DSP IOVA",
              effectiveCtx, modelLayers, loopCount);

@@ -120,9 +120,13 @@ class NativeLlama(
                 listOf(contextTokens)
             }
             var loaded = 0L
-            for (ctx in candidates) {
-                loaded = nativeLoad(path, ctx, threads, gpuLayers, device, draftPath)
-                if (loaded != 0L) break
+            val deviceOrder = if (device != null && device != "CPU") listOf(device, "CPU") else listOf(device)
+            outer@ for (dev in deviceOrder) {
+                val layers = if (dev == "CPU") 0 else gpuLayers
+                for (ctx in candidates) {
+                    loaded = nativeLoad(path, ctx, threads, layers, dev, draftPath)
+                    if (loaded != 0L) break@outer
+                }
             }
             handle = loaded
             check(handle != 0L) { "Could not load the model from $path." }

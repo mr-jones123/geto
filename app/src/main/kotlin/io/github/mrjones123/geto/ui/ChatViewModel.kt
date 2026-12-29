@@ -24,7 +24,9 @@ import io.github.mrjones123.geto.agent.SearchFilesTool
 import io.github.mrjones123.geto.agent.ToolCall
 import io.github.mrjones123.geto.agent.WriteFileTool
 import io.github.mrjones123.geto.hub.Hf
+import io.github.mrjones123.geto.hub.DownloadStatus
 import io.github.mrjones123.geto.hub.HfDownloader
+import io.github.mrjones123.geto.hub.ModelDownloadService
 import io.github.mrjones123.geto.hub.HfFile
 import io.github.mrjones123.geto.llm.AUTO
 import io.github.mrjones123.geto.llm.DEVICE_CPU
@@ -133,6 +135,35 @@ class ChatViewModel @JvmOverloads constructor(
         }
         if (savedFolder != null) openFolder(savedFolder)
         if (project == null) openDefaultProject()
+        viewModelScope.launch {
+            ModelDownloadService.status.collect { status ->
+                when (status) {
+                    DownloadStatus.Idle -> Unit
+                    is DownloadStatus.Running -> {
+                        _state.update {
+                            it.copy(hubError = null, hubProgress = HfProgress(status.path, status.bytes, status.total))
+                        }
+                    }
+                    is DownloadStatus.Done -> {
+                        ModelDownloadService.clearTerminalStatus()
+                        prefs.edit().putString(KEY_MODEL, status.file.absolutePath).apply()
+                        _state.update {
+                            it.copy(
+                                hubOpen = false,
+                                hubProgress = null,
+                                hubFiles = emptyList(),
+                                localModels = listLocalModels(),
+                            )
+                        }
+                        loadModel(status.file.absolutePath)
+                    }
+                    is DownloadStatus.Failed -> {
+                        ModelDownloadService.clearTerminalStatus()
+                        _state.update { it.copy(hubProgress = null, hubError = status.message) }
+                    }
+                }
+            }
+        }
         val savedModel = prefs.getString(KEY_MODEL, null)
         if (savedModel != null && File(savedModel).isFile) loadModel(savedModel)
         pressureJob = viewModelScope.launch { monitorPressure() }
@@ -370,27 +401,16 @@ class ChatViewModel @JvmOverloads constructor(
 
     fun downloadHf(file: HfFile) {
         val repo = _state.value.hubRepo
-        viewModelScope.launch {
-            _state.update {
-                it.copy(hubError = null, hubProgress = HfProgress(file.path, 0, file.sizeBytes))
-            }
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    downloads.download(repo, file.path) { bytes, total ->
-                        _state.update { it.copy(hubProgress = HfProgress(file.path, bytes, total)) }
-                    }
-                }
-            }.onSuccess { target ->
-                prefs.edit().putString(KEY_MODEL, target.absolutePath).apply()
-                _state.update { it.copy(hubOpen = false, hubProgress = null, hubFiles = emptyList()) }
-                loadModel(target.absolutePath)
-            }.onFailure { e ->
-                _state.update { it.copy(hubProgress = null, hubError = e.message ?: "Download failed.") }
-            }
+        _state.update {
+            it.copy(hubError = null, hubProgress = HfProgress(file.path, 0, file.sizeBytes))
         }
+        ModelDownloadService.start(getApplication<Application>(), repo, file.path, file.sizeBytes)
     }
 
-    fun cancelDownload() = downloads.cancel()
+    fun cancelDownload() {
+        downloads.cancel()
+        ModelDownloadService.cancel(getApplication<Application>())
+    }
 
     fun pickFolder(uri: Uri) {
         val resolver = getApplication<Application>().contentResolver

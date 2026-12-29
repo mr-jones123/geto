@@ -103,11 +103,24 @@ We present \textbf{Geto}, an end-to-end Android coding agent built directly on s
 \end{enumerate}
 
 \section{Background and Motivation}
-\subsection{Looped Transformers and Per-Loop KV Scaling}
-Weight-tied depth recurrence, originating in Universal Transformers~\cite{dehghani2019universal} and scaled to modern reasoning LLMs in Relaxed Recursive Transformers~\cite{bae2025relaxed}, \texttt{Ouro}~\cite{zhu2025ouro}, and \texttt{Nanbeige4.3-3B}~\cite{nanbeige43}, executes $L_{\text{phys}}$ shared transformer blocks $K$ times per token ($L_{\text{logical}}{=}L_{\text{phys}}{\times}K$). While this keeps model weight files small enough for smartphone DRAM, hidden states evolve substantially across recurrent steps. Consequently, lossless inference maintains $K$ distinct KV cache slices $\text{KV}[k,\ell,t]$ per layer~\cite{zhu2025ouro}. Every token retained in a multi-turn agent transcript therefore consumes $K\times$ more KV bandwidth and capacity than in a shallow unlooped model of identical parameter count, making both decode batching and prompt compaction critical on mobile devices.
+\subsection{Looped Transformers vs.\ Traditional Transformers}
+A traditional $L$-layer Transformer stacks $L$ unique blocks of weights sequentially: each input token traverses every layer once and writes one Key-Value (KV) cache entry per layer. While straightforward to execute, scaling reasoning capability requires storing all $L$ distinct weight blocks in DRAM, which quickly exceeds smartphone memory budgets.
 
-\subsection{Empirical Characterization of the Two-Gear \texttt{ggml-hexagon} Cliff}
-On Qualcomm Snapdragon SoCs, the Hexagon NPU contains two distinct compute engines: the 1024-bit SIMD \textbf{Hexagon Vector eXtension (\textsc{HVX})} and the 2D systolic-like \textbf{Hexagon Matrix eXtension (\textsc{HMX})}. Whereas \textsc{LoopTransX}~\cite{park2026looptransx} compiles static QNN graphs that execute uniformly on \textsc{HMX} (incurring only $+17\%$ latency from $M{=}1$ to $M{=}32$), portable \texttt{ggml-hexagon} dynamically dispatches kernels at \texttt{HTP\_MM\_HMX\_MIN\_NROWS = 4}:
+\emph{Looped Transformers} (also called recursive-depth language models)---originating in Universal Transformers~\cite{dehghani2019universal} and scaled to modern reasoning checkpoints in Relaxed Recursive Transformers~\cite{bae2025relaxed}, \texttt{Ouro}~\cite{zhu2025ouro}, and \texttt{Nanbeige4.3-3B}~\cite{nanbeige43}---decouple model depth from parameter count. Instead of storing $L$ separate layers, a looped model stores a compact physical stack of $L_{\text{phys}}$ shared layers and executes it $K$ times per token, yielding an effective depth of $L_{\text{logical}}{=}L_{\text{phys}}{\times}K$ within a 1.5--2.8\,GB weight footprint.
+
+However, this compactness creates two mobile systems bottlenecks compared to traditional transformers:
+\begin{enumerate}
+  \item \textbf{$K\times$ DRAM weight traffic per decoded token:} Because autoregressive decoding generates one token at a time (memory-bandwidth-bound rather than compute-bound), each output token must stream the shared weights from DRAM $K$ separate times.
+  \item \textbf{Per-loop KV cache scaling:} Because hidden states evolve substantially across recurrent iterations, lossless inference maintains $K$ independent KV cache slices $\text{KV}[k,\ell,t]$ per layer~\cite{zhu2025ouro}. Every token retained in a multi-turn coding transcript therefore consumes $K\times$ more KV memory and bandwidth than in an unlooped model of equal physical size---and requesting a large uncalibrated context window (e.g., 128K on an 8--12\,GB phone) can exhaust DRAM and trigger Android's Low Memory Killer (\texttt{lmkd}) before generation even starts.
+\end{enumerate}
+
+\subsection{Mobile NPUs (HVX vs.\ HMX) and the Two-Gear \texttt{ggml-hexagon} Cliff}
+Modern smartphone SoCs pair CPUs and GPUs with a dedicated \textbf{Neural Processing Unit (NPU)} engineered for high-throughput, low-power integer/fixed-point matrix math. On Qualcomm Snapdragon platforms, the Hexagon NPU exposes two distinct execution units:
+\begin{itemize}
+  \item \textbf{Hexagon Vector eXtension (\textsc{HVX}):} 1024-bit wide SIMD vector lanes optimized for narrow 1D vector operations (such as single-token decoding, batch size $M{=}1$).
+  \item \textbf{Hexagon Matrix eXtension (\textsc{HMX}):} A 2D systolic-like matrix array optimized for dense matrix-matrix tiles (such as prompt prefill or multi-token speculative verification, $M{\ge}5$).
+\end{itemize}
+Whereas \textsc{LoopTransX}~\cite{park2026looptransx} compiles static Qualcomm QNN graphs that execute uniformly on \textsc{HMX} (incurring only $+17\%$ latency from $M{=}1$ to $M{=}32$), portable \texttt{ggml-hexagon} dynamically switches between these two engines at \texttt{HTP\_MM\_HMX\_MIN\_NROWS = 4}:
 \begin{itemize}
   \item \textbf{Gear 1 ($M{\in}[1,4]$, \textsc{HVX}):} Executes narrow activation rows sequentially on vector lanes. Single-token latency is low (74.5\,ms on \texttt{Nanbeige4.3-3B}, 103.9\,ms on \texttt{Ouro-1.4B} at $pt{=}511$ on \textsc{SM8750}), but scales linearly with $M$ ($74.5 \to 143.6$\,ms at $M{=}4$), making $M{\in}\{2,3,4\}$ an inefficient dead zone.
   \item \textbf{Gear 2 ($M{\in}[5,32]$, W8A8 \textsc{HMX}):} Crossing $M{>}4$ pays a $2.0\times$--$2.4\times$ entry step ($157.5$\,ms on Nanbeige, $186.8$\,ms on Ouro), after which latency from $M{=}5$ to $M{=}32$ is nearly flat ($157.5 \to 178.9$\,ms; $186.8 \to 213.5$\,ms), amortizing DRAM weight fetches across up to 32 rows for \textbf{13.3$\times$--15.6$\times$ lower marginal cost per row} (Figure~\ref{fig:npu_twogear}).
@@ -159,9 +172,9 @@ On Qualcomm Snapdragon SoCs, the Hexagon NPU contains two distinct compute engin
 \caption{HVX vs.\ HMX input-row execution paths.}
 \end{subfigure}
 \hfill
-\begin{subfigure}[b]{0.46\linewidth}
+\begin{subfigure}[b]{0.44\linewidth}
 \centering
-\begin{tikzpicture}[x=0.92cm,y=0.022cm, scale=0.88, every node/.style={transform shape}]
+\begin{tikzpicture}[x=0.92cm,y=0.022cm, scale=0.86, every node/.style={transform shape}]
   \foreach \y in {50,100,150,200} {
     \draw[gray!25,dashed] (0,{\y-50}) -- (6.6,{\y-50});
     \node[left,font=\scriptsize,color=muted] at (0,{\y-50}) {\y};
@@ -200,8 +213,17 @@ On Qualcomm Snapdragon SoCs, the Hexagon NPU contains two distinct compute engin
 
 This two-gear cliff imposes a sharp break-even threshold: entering Gear~2 ($M{=}16$) only beats Gear~1 ($M{=}1$) when a batch commits more than $\approx 2.1$ tokens on average. Blindly running \textsc{HMX} lookahead on non-repetitive prose slows decoding to $0.78\times$--$0.88\times$.
 
-\subsection{Multi-Turn Context Inflation and Thermal Collapse}
-Unlike single-turn chat benchmarks, a mobile coding agent accumulates multi-kilobyte file reads, test logs, and diffs across turns. In our motivating trace on \textsc{SM8750}, carrying 37\,KB of raw web assets across turns pushed prompt context to 15.4K tokens, causing NPU temperature to hit $107.2^\circ\text{C}$ and decode speed to drop by $65\%$ ($11.2 \to 3.9$\,tok/s). Naive remedies fail on mobile: head-tail truncation drops buried requirements and CI errors (0.5747 ROC-AUC in our evaluation), BM25~\cite{robertson2009bm25} misses semantic paraphrases (0.6681 ROC-AUC), and asking the on-device LLM to summarize its own history takes 15.64\,s per turn while risking hallucinated file paths or flags.
+\subsection{Context Compaction on Mobile: Common Methods and Why Spotlight}
+Unlike single-turn chat benchmarks, a mobile coding agent accumulates multi-kilobyte file reads, test logs, and diffs across turns. In our motivating trace on \textsc{SM8750}, carrying 37\,KB of raw web assets across turns pushed prompt context to 15.4K tokens, driving NPU temperatures to $107.2^\circ\text{C}$ and collapsing decode speed by $65\%$ ($11.2 \to 3.9$\,tok/s).
+
+Existing compaction strategies each break down under smartphone constraints:
+\begin{itemize}
+  \item \textbf{Head-tail / sliding-window truncation} is instantaneous, but blindly drops middle turns where user requirements, port numbers, and buried CI errors live (0.5747 ROC-AUC in our evaluation).
+  \item \textbf{Lexical retrieval (BM25~\cite{robertson2009bm25})} matches exact keywords quickly, but misses semantic paraphrases and structural code context (0.6681 ROC-AUC).
+  \item \textbf{In-model KV cache eviction} (\textsc{StreamingLLM}~\cite{xiao2024streamingllm}, \textsc{H$_2$O}~\cite{zhang2023h2o}, \textsc{SnapKV}~\cite{li2024snapkv}) trims internal KV tensors during inference, but requires invasive backend KV mutations across per-loop slices and cannot produce portable, human-readable folded transcripts across app restarts.
+  \item \textbf{Generative self-summarization}---asking the main LLM to rewrite its own history into a shorter summary, the default in cloud coding agents---is uniquely ill-suited to mobile: autoregressive generation is slow (\textbf{15.64\,s} per 256-token summary on \textsc{SM8975}), heats the NPU before the user's real turn even begins, and is \emph{lossy}, frequently paraphrasing away exact file paths, compiler flags, or stack-trace lines.
+\end{itemize}
+\textbf{Why Spotlight.} Rather than generating a lossy summary, Geto treats compaction as \emph{zero-generation extractive highlighting}: a tiny 4-bit helper model (\texttt{Qwen3.5-0.8B-Q4\_K\_M}) runs a single truncated prefill pass on the idle mobile CPU and reads its internal query-to-prefix attention scores directly. Because zero output tokens are decoded, Spotlight avoids autoregressive latency and hallucination entirely while preserving exact verbatim lines (requirements, errors, diffs) under a strict token budget.
 
 \section{System Overview}
 Geto is structured as a portable, zero-compilation Android coding agent (Figure~\ref{fig:arch}) combining three design goals: (1)~\emph{GGUF portability} across any \texttt{arm64-v8a} device without per-SoC QNN binaries, (2)~\emph{thermal and bandwidth awareness} by pairing suffix-gated \textsc{HMX} lookahead with CPU-offloaded zero-generation compaction, and (3)~\emph{verbatim agent fidelity} so file paths, constraints, and stack traces survive multi-turn folding intact. Table~\ref{tab:qnn_vs_gguf} contrasts Geto's architecture with \textsc{LoopTransX}~\cite{park2026looptransx}.

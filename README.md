@@ -2,7 +2,7 @@
 
 **An on-device AI coding agent for Android phones and tablets: runs standard GGUF models in-process via `llama.cpp` (portable across any `arm64-v8a` chip, with automatic Qualcomm Hexagon NPU acceleration), paired with two-gear NPU lookahead (`w16s3`), zero-generation Spotlight attention compaction, pure-JVM Git, surgical file edits, and live WebView preview.**
 
-> **Download Android APK (`v0.1.0`):** **[geto-v0.1.0-arm64-v8a.apk](https://github.com/mr-jones123/geto/releases/download/v0.1.0/geto-v0.1.0-arm64-v8a.apk)** ([All Releases](https://github.com/mr-jones123/geto/releases/tag/v0.1.0)) — Android 10+ (`arm64-v8a`), works on any phone or tablet (automatic Qualcomm Hexagon NPU acceleration on Snapdragon, clean CPU fallback on any other chip).
+> **Download Android APK (`v0.1.1`):** **[geto-v0.1.1-arm64-v8a.apk](https://github.com/mr-jones123/geto/releases/download/v0.1.1/geto-v0.1.1-arm64-v8a.apk)** ([All Releases](https://github.com/mr-jones123/geto/releases/tag/v0.1.1)) — Android 10+ (`arm64-v8a`), works on any phone or tablet (automatic Qualcomm Hexagon NPU acceleration on Snapdragon, clean CPU fallback on any other chip).
 >
 > **Technical Paper:** [paper/main.pdf](paper/main.pdf) ([LaTeX source](paper/main.tex)) — *Geto: Practical On-Device Coding Agents via Two-Gear NPU Lookahead and Zero-Generation Attention Compaction*
 
