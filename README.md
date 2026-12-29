@@ -2,7 +2,34 @@
 
 **An on-device AI coding agent for Android phones and tablets: runs standard GGUF models in-process via `llama.cpp` (portable across any `arm64-v8a` chip, with automatic Qualcomm Hexagon NPU acceleration), paired with two-gear NPU lookahead (`w16s3`), zero-generation Spotlight attention compaction, pure-JVM Git, surgical file edits, and live WebView preview.**
 
+> **Download Android APK (`v0.1.0`):** **[geto-v0.1.0-arm64-v8a.apk](https://github.com/mr-jones123/geto/releases/download/v0.1.0/geto-v0.1.0-arm64-v8a.apk)** ([All Releases](https://github.com/mr-jones123/geto/releases/tag/v0.1.0)) — Android 10+ (`arm64-v8a`), works on any phone or tablet (automatic Qualcomm Hexagon NPU acceleration on Snapdragon, clean CPU fallback on any other chip).
+>
 > **Technical Paper:** [paper/main.pdf](paper/main.pdf) ([LaTeX source](paper/main.tex)) — *Geto: Practical On-Device Coding Agents via Two-Gear NPU Lookahead and Zero-Generation Attention Compaction*
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="24%">
+      <img src="docs/FEATURES/screenshots/phone_home.png" alt="Geto Phone Home" width="200" /><br />
+      <sub><b>Phone Home</b></sub>
+    </td>
+    <td align="center" width="38%">
+      <img src="docs/FEATURES/screenshots/tablet_home.png" alt="Geto Tablet 2-Pane Home" width="360" /><br />
+      <sub><b>Tablet Landscape (2-Pane + Threads Sidebar)</b></sub>
+    </td>
+    <td align="center" width="38%">
+      <img src="docs/FEATURES/screenshots/tablet_hf_hub.png" alt="Models and Hugging Face Hub" width="360" /><br />
+      <sub><b>Models &amp; Hugging Face GGUF Search</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center">
+      <img src="docs/FEATURES/screenshots/tablet_settings.png" alt="Session Settings" width="460" /><br />
+      <sub><b>Session Settings (Model, Workspace, Auto/NPU/CPU Routing, Lookahead Toggle)</b></sub>
+    </td>
+  </tr>
+</table>
 
 ## Highlights
 
@@ -47,7 +74,7 @@ Native libraries (`libgeto.so`, `libllama.so`, `libggml-*.so`, `libbusybox.so`) 
 | [docs/ARCHITECTURE/](docs/ARCHITECTURE/README.md) | System architecture, looped transformers on mobile NPUs, `NativeSpotlight` JNI, tool-call schema, `d1` navigator |
 | [docs/METHODOLOGY/](docs/METHODOLOGY/README.md) | Evaluation protocols, on-device compaction & lookahead benchmarks, raw SM8975 JSON results |
 | [docs/FEATURES/](docs/FEATURES/README.md) | App features, agent tools, tablet UI, and full reference guide |
-| [paper/main.pdf](paper/main.pdf) | Compiled 5-page technical paper ([main.tex](paper/main.tex), [refs.bib](paper/refs.bib)) |
+| [paper/main.pdf](paper/main.pdf) | Compiled 13-page arXiv-format technical paper ([main.tex](paper/main.tex), [refs.bib](paper/refs.bib)) |
 
 ## Credits & Acknowledgments
 
