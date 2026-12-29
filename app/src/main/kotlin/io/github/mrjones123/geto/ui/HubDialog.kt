@@ -47,12 +47,11 @@ import io.github.mrjones123.geto.hub.HfRepo
 import java.io.File
 
 private val RECOMMENDED_REPOS = listOf(
-    "Ouro 1.4B" to "BrandeisPatrick/Ouro-1.4B-GGUF",
-    "Ouro 1.4B Thinking" to "BrandeisPatrick/Ouro-1.4B-Thinking-GGUF",
-    "Ouro 2.6B" to "BrandeisPatrick/Ouro-2.6B-GGUF",
+    "Ouro 1.4B" to "the-Xy/Ouro-1.4B-GGUF",
     "Nanbeige 4.3 3B" to "Nanbeige/Nanbeige4.3-3B-GGUF",
     "LFM3 1.7B" to "LiquidAI/LFM3-1.7B-GGUF",
     "LFM3 VL 2B" to "LiquidAI/LFM3-VL-2B-GGUF",
+    "Qwen 3.5 0.8B (Spotlight)" to "unsloth/Qwen3.5-0.8B-GGUF",
     "Qwen 3.5 4B" to "unsloth/Qwen3.5-4B-GGUF",
 )
 
