@@ -1,5 +1,0 @@
---------- beginning of main
-12-26 20:40:17.101 I/geto    (20754): backends loaded: 3, devices: 3
-12-26 20:40:20.666 I/GetoPerf(20754): GEN device=HTP0 tokens=32 ttftMs=130.4 decodeTps=13.54 totalMs=2419.9 promptTokens=90 contextTokens=2048 outputBudget=32 truncated=true
-12-26 20:40:20.669 I/GetoUiBench(20754): PROBE label=rep-serial device=HTP0 ctx=2048 maxTokens=32 greedy=true lookahead=0 mode=replay k=4 entries=65536 tree=false fill=0 loadMs=1140 ms=2427 promptTokens=90 tokens=32 ttftMs=130.432031 decodeTps=13.540248291079585 ids=764,3777,13425,43379,37329,738,269,31651,5309,152361,363,3777,13425,43379,37329,738,269,31651,5309,152361,363,3777,13425,43379,37329,738,269,31651,5309,152361,363,3777
-12-26 20:40:20.669 I/GetoUiBench(20754): PROBE_TEXT label=rep-serial chars=144

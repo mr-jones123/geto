@@ -17,7 +17,7 @@ import argparse, json, os, re, statistics, subprocess, sys, time
 
 ADB = os.environ.get("ADB", os.path.expanduser("~/Library/Android/sdk/platform-tools/adb"))
 MDIR = "/data/data/io.github.mrjones123.geto/files/models"
-OUT_DIR = "docs/research/paper-evals"
+OUT_DIR = "docs/METHODOLOGY/results"
 DS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "datasets")
 
 

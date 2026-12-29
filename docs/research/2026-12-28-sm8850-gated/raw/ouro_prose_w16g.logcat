@@ -1,7 +1,0 @@
---------- beginning of main
-12-27 22:34:46.495 27446 27461 I geto    : ENV GETO_LOOKAHEAD_MIN_EXP=2.2
-12-27 22:34:46.526 27446 27461 I geto    : backends loaded: 3, devices: 3
-12-27 22:34:49.523 27446 27466 I geto    : LOOKAHEAD rows=16 mode=0 k=4 gate=2.20 steps=15 batchCalls=15 gatedSerial=8 rollbacks=0 committed=15 drafts=0 accepted=0 rejected=0 rowsSpent=15 prefillTokens=0 msLookup=0.5 msBatch=1454.9 msLogits=5.7 msRollback=0.0 msPrefill=487.5 msHead=0.0 msHidden=0.0 msSetup=0.0 msTotal=1462.7 entries=835 tableBytes=146960 predictions=0 published=0
-12-27 22:34:49.525 27446 27466 I GetoPerf: GEN device=HTP0 tokens=15 ttftMs=619.3 decodeTps=10.50 totalMs=1953.2 promptTokens=531 contextTokens=2048 outputBudget=128 truncated=false
-12-27 22:34:49.539 27446 27461 I GetoUiBench: PROBE label=ouro_prose_w16g device=HTP0 ctx=2048 maxTokens=128 greedy=true lookahead=16 mode=replay k=4 entries=65536 tree=false capture=false fill=50 loadMs=1033 ms=1979 promptTokens=531 tokens=15 ttftMs=619.263854 decodeTps=10.49526155733105 ids=504,7390,278,363,291,314,253,18840,4897,327,253,2365,10679,30,198
-12-27 22:34:49.539 27446 27461 I GetoUiBench: PROBE_TEXT label=ouro_prose_w16g chars=57

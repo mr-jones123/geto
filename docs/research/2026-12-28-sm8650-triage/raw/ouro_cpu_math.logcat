@@ -1,5 +1,0 @@
---------- beginning of main
-12-27 20:26:23.441 30435 30458 I geto    : backends loaded: 3, devices: 3
-12-27 20:31:17.526 30435 30463 I GetoPerf: GEN device=CPU tokens=64 ttftMs=3216.7 decodeTps=0.22 totalMs=292974.0 promptTokens=43 contextTokens=2048 outputBudget=64 truncated=true
-12-27 20:31:17.531 30435 30458 I GetoUiBench: PROBE label=ouro_cpu_math device=CPU ctx=2048 maxTokens=64 greedy=true lookahead=0 mode=replay k=4 entries=65536 tree=false capture=false fill=0 loadMs=1103 ms=292986 promptTokens=43 tokens=64 ttftMs=3216.688072 decodeTps=0.21742331921133706 ids=504,10021,282,1792,78,34,429,216,32,288,216,35,314,42,198,198,22052,121,24,104,78,34,25,29045,446,1792,78,35,31,35,1232,340,198,198,2942,340,314,260,3836,282,7657,30,198,198,2068,1042,260,1685,282,260,10021,28,392,737,288,6611,260,4352,418,260,6583,282,7657,28
-12-27 20:31:17.531 30435 30458 I GetoUiBench: PROBE_TEXT label=ouro_cpu_math chars=200

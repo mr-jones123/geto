@@ -1,6 +1,0 @@
---------- beginning of main
-12-26 20:31:32.656 I/geto    (22602): backends loaded: 3, devices: 3
-12-26 20:31:35.268 I/geto    (22602): LOOKAHEAD rows=8 mode=0 k=4 steps=17 committed=19 drafts=3 accepted=2 rejected=1 rowsSpent=20 prefillTokens=0 msLookup=2.7 msBatch=1326.2 msLogits=0.5 msRollback=0.0 msPrefill=113.1 msHead=0.0 msHidden=0.0 msSetup=0.0 msTotal=1329.7 entries=866 tableBytes=152416 predictions=0 published=0
-12-26 20:31:35.269 I/GetoPerf(22602): GEN device=HTP0 tokens=19 ttftMs=113.5 decodeTps=13.54 totalMs=1443.1 promptTokens=45 contextTokens=2048 outputBudget=32 truncated=false
-12-26 20:31:35.271 I/GetoUiBench(22602): PROBE label=short-replay-table device=HTP0 ctx=2048 maxTokens=32 greedy=true lookahead=8 mode=replay k=4 entries=65536 tree=false fill=0 loadMs=1163 ms=1451 promptTokens=45 tokens=19 ttftMs=113.54099 decodeTps=13.537875917256525 ids=152378,48525,11731,288,73914,12095,7200,152363,51573,21952,289,261,72758,5199,20679,415,106738,29750,152361
-12-26 20:31:35.271 I/GetoUiBench(22602): PROBE_TEXT label=short-replay-table chars=109

@@ -1,8 +1,0 @@
-
-io.github.mrjones123.geto.UiBenchTest:.
-
-Time: 11.195
-
-OK (1 test)
-
-

@@ -1,5 +1,0 @@
---------- beginning of main
-12-27 21:28:38.610 23493 23508 I geto    : backends loaded: 3, devices: 3
-12-27 21:28:47.656 23493 23513 I GetoPerf: GEN device=HTP0 tokens=96 ttftMs=140.2 decodeTps=11.76 totalMs=8221.6 promptTokens=49 contextTokens=2048 outputBudget=96 truncated=true
-12-27 21:28:47.659 23493 23508 I GetoUiBench: PROBE label=ouro_rep_ser device=HTP0 ctx=2048 maxTokens=96 greedy=true lookahead=0 mode=replay k=4 entries=65536 tree=false capture=false fill=0 loadMs=820 ms=8228 promptTokens=49 tokens=96 ttftMs=140.160833 decodeTps=11.755273008739275 ids=76,18169,107,84,15009,19597,41466,104,78,94,25,446,304,1792,21990,94,29,33,109,198,76,18169,107,84,15009,19597,41466,104,78,94,25,446,304,1792,21990,94,29,33,109,198,76,18169,107,84,15009,19597,41466,104,78,94,25,446,304,1792,21990,94,29,33,109,198,76,18169,107,84,15009,19597,41466,104,78,94,25,446,304,1792,21990,94,29,33,109,198,76,18169,107,84,15009,19597,41466,104,78,94,25,446,304,1792,21990,94
-12-27 21:28:47.659 23493 23508 I GetoUiBench: PROBE_TEXT label=ouro_rep_ser chars=146

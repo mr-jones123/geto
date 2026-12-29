@@ -1,6 +1,0 @@
---------- beginning of main
-12-27 20:01:39.076 14005 14033 I geto    : ENV GGML_HEXAGON_FA_SELECT=1
-12-27 20:01:39.088 14005 14033 I geto    : backends loaded: 3, devices: 3
-12-27 20:01:41.234 14005 14038 I GetoPerf: GEN device=HTP0 tokens=16 ttftMs=62.7 decodeTps=38.18 totalMs=455.6 promptTokens=21 contextTokens=4096 outputBudget=64 truncated=false
-12-27 20:01:41.239 14005 14033 I GetoUiBench: PROBE label=lfm3_htp_fa1 device=HTP0 ctx=4096 maxTokens=64 greedy=true lookahead=0 mode=replay k=4 entries=65536 tree=false capture=false fill=0 loadMs=1677 ms=471 promptTokens=21 tokens=16 ttftMs=62.72875 decodeTps=38.17998155810168 ids=597,13422,48334,304,13927,1227,1910,20,18987,61763,24481,296,267,58018,7175,22
-12-27 20:01:41.239 14005 14033 I GetoUiBench: PROBE_TEXT label=lfm3_htp_fa1 chars=82

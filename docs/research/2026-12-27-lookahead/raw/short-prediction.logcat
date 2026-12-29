@@ -1,7 +1,0 @@
---------- beginning of main
-12-26 20:32:49.248 I/geto    (25617): backends loaded: 3, devices: 3
-12-26 20:32:51.090 I/geto    (25617): PREDICTION head copied layer=22 n_embd=3072 n_vocab=166144 type=q6_K bytes=418682880 ms=670.7
-12-26 20:32:53.093 I/geto    (25617): LOOKAHEAD rows=8 mode=1 k=4 steps=8 committed=8 drafts=0 accepted=0 rejected=0 rowsSpent=8 prefillTokens=0 msLookup=1.3 msBatch=571.4 msLogits=0.0 msRollback=0.0 msPrefill=129.6 msHead=1297.4 msHidden=0.0 msSetup=670.8 msTotal=1727.4 entries=803 tableBytes=143120 predictions=9 published=112
-12-26 20:32:53.094 I/GetoPerf(25617): GEN device=HTP0 tokens=8 ttftMs=946.8 decodeTps=4.05 totalMs=2674.2 promptTokens=45 contextTokens=2048 outputBudget=8 truncated=true
-12-26 20:32:53.097 I/GetoUiBench(25617): PROBE label=short-prediction device=HTP0 ctx=2048 maxTokens=8 greedy=true lookahead=8 mode=prediction k=4 entries=65536 tree=false fill=0 loadMs=1166 ms=2682 promptTokens=45 tokens=8 ttftMs=946.819791 decodeTps=4.05244478833002 ids=152378,48525,11731,288,73914,12095,7200,152363
-12-26 20:32:53.097 I/GetoUiBench(25617): PROBE_TEXT label=short-prediction chars=43

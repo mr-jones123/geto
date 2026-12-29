@@ -1,8 +1,0 @@
-
-io.github.mrjones123.geto.EvalTest:.
-
-Time: 161.867
-
-OK (1 test)
-
-

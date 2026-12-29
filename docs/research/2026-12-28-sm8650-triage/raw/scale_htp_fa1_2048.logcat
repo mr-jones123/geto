@@ -1,3 +1,0 @@
---------- beginning of main
-12-27 19:59:31.222 28014 28042 I geto    : ENV GGML_HEXAGON_FA_SELECT=1
-12-27 19:59:31.237 28014 28042 I geto    : backends loaded: 3, devices: 3

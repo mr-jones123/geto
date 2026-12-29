@@ -1,3 +1,0 @@
-
-io.github.mrjones123.geto.UiBenchTest:INSTRUMENTATION_RESULT: shortMsg=Process crashed.
-INSTRUMENTATION_CODE: 0
