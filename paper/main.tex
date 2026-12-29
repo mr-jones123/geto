@@ -1,0 +1,311 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.72in,columnsep=0.26in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usepackage{caption}
+
+\definecolor{accent}{HTML}{1B4F72}
+\definecolor{accent2}{HTML}{B03A2E}
+\definecolor{accent3}{HTML}{1E8449}
+\definecolor{muted}{HTML}{555555}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accent,
+  citecolor=accent,
+  urlcolor=accent,
+  pdftitle={Geto: Practical On-Device Coding Agents via Two-Gear NPU Lookahead and Zero-Generation Attention Compaction},
+  pdfauthor={Xynil Jhed Lacap}
+}
+
+\captionsetup{font=small,labelfont=bf}
+
+\title{\LARGE\bfseries Geto: Practical On-Device Coding Agents via Two-Gear NPU Lookahead and Zero-Generation Attention Compaction}
+
+\author{
+  \textbf{Xynil Jhed Lacap}\\
+  Independent AI Engineer\\
+  \texttt{lacpaxyniljhed@gmail.com}
+}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Running an autonomous coding agent locally on a smartphone faces two coupled hardware walls: (1) \emph{decode memory-bandwidth exhaustion}, which hits looped transformers especially hard because compact physical weights are streamed from DRAM $K$ times per token, and (2) \emph{multi-turn context growth}, where verbose tool outputs and logs saturate mobile KV caches and degrade NPU throughput while triggering thermal throttling. We present \textbf{Geto}, a portable open-source Android coding agent built on standard GGUF models and \texttt{llama.cpp} (\texttt{ggml-hexagon}), introducing two synergistic systems techniques. First, we characterize \texttt{ggml-hexagon}'s \emph{two-gear} execution cliff between vector (\textsc{HVX}, $M\in[1,4]$) and matrix (\textsc{HMX}, $M\in[5,32]$) kernels, and design an \emph{anchored carry-over, suffix-length gated lookahead} verifier (\texttt{w16s3}) requiring zero precompiled QNN graph binaries. Second, we introduce \textbf{NativeSpotlight}, a zero-generation context compactor embedded in \texttt{llama.cpp} that extracts post-RoPE query-to-prefix attention from 12 truncated layers of a tiny 4-bit hybrid model (\texttt{Qwen3.5-0.8B-Q4\_K\_M}) in $O(H{\cdot}C{\cdot}N)$ time with neutral-query subtraction and budget-constrained halo folding. Evaluated on physical Qualcomm Snapdragon devices (\textsc{SM8650}, \textsc{SM8750}, \textsc{SM8850}, \textsc{SM8975}), \texttt{w16s3} accelerates \texttt{Nanbeige4.3-3B} on graded $N{=}30$ HumanEval by \textbf{1.27$\times$ median} (93.3\% win rate, up to 1.59$\times$, 27/30 vs.\ 28/30 \texttt{pass@1}, $-0.9^\circ\text{C}$ cooler) and repeating HTML/LaTeX by \textbf{5.54$\times$--6.16$\times$}, while staying thermally cooler ($-0.6^\circ\text{C}$) with identical 22/30 \texttt{pass@1} on $N{=}30$ GSM8K. On a 20-case on-device compaction suite on \textsc{SM8975}, \textbf{NativeSpotlight} achieves \textbf{0.9194 ROC-AUC} (1.000 AUC and 100\% verbatim recall on multi-turn agent memory) vs.\ 0.6681 for BM25 and 0.5747 for head-tail truncation, runs \textbf{4.6$\times$ faster} than on-device generative summarization (3.42\,s vs.\ 15.64\,s) under 1.99\,GB combined peak RSS, and cuts next-turn \texttt{HTP0} TTFT by \textbf{7.5$\times$} (1,806\,ms $\to$ 239\,ms).
+\end{abstract}
+
+\section{Introduction}
+On-device coding agents promise private, offline software development on smartphones and tablets, yet practical deployment remains constrained by mobile memory bandwidth, finite RAM, and strict thermal envelopes. Compact \emph{looped transformers} such as \texttt{Nanbeige4.3-3B} ($L_{\text{phys}}{=}22, K{=}2$)~\cite{nanbeige43} and ByteDance \texttt{Ouro-1.4B} ($L_{\text{phys}}{=}24, K{=}4$)~\cite{ouro14b} fit comfortably in mobile DRAM while matching larger standard models in reasoning and coding accuracy. However, a small weight file does not yield fast autoregressive decoding: each generated token must stream all physical weights from DRAM $K$ separate times across distinct per-loop KV slices $\text{KV}[k,\ell,t]$.
+
+Simultaneously, real agentic workflows---reading source files, inspecting build logs, and iterating over multiple turns---rapidly inflate prompt context. In our initial website-building trace with \texttt{Nanbeige4.3-3B} on a Snapdragon \textsc{SM8750} NPU, carrying 37\,KB of raw HTML/CSS verbatim in history pushed context to 15.4K tokens, driving NPU temperatures to $107.2^\circ\text{C}$ and collapsing decode throughput from $11.2$ to $3.9$\,tok/s. Asking the main LLM to summarize its own history is prohibitively slow on mobile (15.6\,s per summary on \textsc{SM8975}) and risks hallucinating exact file paths, ports, or constraints.
+
+Recent work on \textsc{LoopTransX}~\cite{park2026looptransx} demonstrated $3.3\times$--$5.7\times$ speedups for looped transformers on mobile NPUs using Qualcomm QNN, but relies on +740\,MB of per-model precompiled fixed-width graph binaries and caps context at 3K tokens. Conversely, \texttt{openspotlight-mini}~\cite{openspotlight2026} showed that zero-generation attention highlighting on hybrid models outperforms BM25 on desktop GPUs/CPUs, but has not been ported to quantized mobile runtimes or evaluated inside a live on-device agent loop.
+
+In this work, we present \textbf{Geto}, an end-to-end Android coding agent built directly on portable GGUF models and \texttt{llama.cpp}~\cite{llamacpp}, and make four concrete contributions:
+\begin{itemize}
+  \item \textbf{Two-gear \texttt{ggml-hexagon} characterization:} We measure the exact batch-width latency cliff between \textsc{HVX} ($M{\le}4$) and \textsc{HMX} ($M{\ge}5$) kernels on physical Snapdragon NPUs and diagnose the exact logit-rounding and op-fusion causes of parity drift.
+  \item \textbf{Anchored carry-over \& suffix-gated lookahead (\texttt{w16s3}):} We eliminate a double-decode verifier bottleneck and introduce a cold-start-safe suffix-length gate ($\ge 3$ tokens) that delivers consistent speedups on structured code without regressing thermals or accuracy on prose.
+  \item \textbf{NativeSpotlight in \texttt{llama.cpp}:} We implement zero-generation, stride-aware post-RoPE attention extraction via \texttt{ggml\_backend\_sched\_eval\_callback} in C++ JNI using a tiny 4-bit model (\texttt{Qwen3.5-0.8B-Q4\_K\_M}), achieving 0.9194 ROC-AUC on-device and beating \texttt{bf16} desktop baselines.
+  \item \textbf{Real-device evaluation \& systems lessons:} We report graded accuracy, latency, memory, and thermal measurements across four physical Snapdragon generations (\textsc{SM8650}--\textsc{SM8975}), and document subtle \texttt{llama.cpp}/\texttt{ggml} bugs uncovered on hardware.
+\end{itemize}
+
+\section{Background and Hardware Characterization}
+\subsection{Looped Transformers on Mobile NPUs}
+A looped transformer executes $L_{\text{phys}}$ shared physical layers $K$ times per token ($L_{\text{logical}}{=}L_{\text{phys}}{\times}K$) while maintaining independent KV caches per loop pass. Table~\ref{tab:models} compares the two looped models studied in Geto alongside our compact hybrid attention scorer.
+
+\begin{table}[t]
+\centering
+\caption{Models evaluated on physical Snapdragon hardware in Geto.}
+\label{tab:models}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{Quant} & \textbf{$L_{\text{phys}}{\times}K$} & \textbf{Disk} & \textbf{Role} \\
+\midrule
+Nanbeige4.3-3B~\cite{nanbeige43} & \texttt{Q4\_K\_M} & $22{\times}2$ (44) & 2.79\,GB & Main agent (tools) \\
+Ouro-1.4B~\cite{ouro14b} & \texttt{Q8\_0} & $24{\times}4$ (96) & 1.52\,GB & Main chat / math \\
+Qwen3.5-0.8B~\cite{qwen35} & \texttt{Q4\_K\_M} & 12/24 (hybrid) & 0.51\,GB & Spotlight compactor \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{The Two-Gear \texttt{ggml-hexagon} Cliff}
+Unlike QNN's uniform \textsc{HMX} graph execution in \textsc{LoopTransX}~\cite{park2026looptransx}, \texttt{ggml-hexagon} dynamically switches kernels at \texttt{HTP\_MM\_HMX\_MIN\_NROWS = 4}:
+\begin{itemize}
+  \item \textbf{Gear 1 ($M{\in}[1,4]$, \textsc{HVX}):} Low single-token latency (74.5\,ms on Nanbeige, 103.9\,ms on Ouro at $pt{=}511$, \textsc{SM8750}), but scales linearly with $M$, making $M{=}2..4$ a dead zone.
+  \item \textbf{Gear 2 ($M{\in}[5,32]$, W8A8 \textsc{HMX}):} Pays a $2.0\times$--$2.4\times$ entry cost, after which scaling from $M{=}5$ to $M{=}32$ is nearly flat ($157.5 \to 178.9$\,ms on Nanbeige; $186.8 \to 213.5$\,ms on Ouro), yielding \textbf{13.3$\times$--15.6$\times$ lower cost per row} (Figure~\ref{fig:twogear}).
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=0.92cm,y=0.0175cm]
+  % Grid and axes (y from 50 to 230 => shifted by -50)
+  \foreach \y in {50,100,150,200} {
+    \draw[gray!25,dashed] (0,{\y-50}) -- (6.6,{\y-50});
+    \node[left,font=\scriptsize,color=muted] at (0,{\y-50}) {\y};
+  }
+  \draw[->] (0,0) -- (6.8,0);
+  \draw[->] (0,0) -- (0,185);
+  \node[rotate=90,above,font=\scriptsize] at (-0.85,92) {Latency (ms)};
+  \node[below,font=\scriptsize] at (3.3,-24) {Batch width $M$ ($pt=511$)};
+  \foreach \x/\lbl in {0.4/1, 1.4/2, 2.4/4, 3.4/5, 4.4/8, 5.4/16, 6.4/32} {
+    \draw (\x,0) -- (\x,-3);
+    \node[below,font=\scriptsize] at (\x,-3) {\lbl};
+  }
+  % Gear divider between M=4 and M=5
+  \draw[dashed,gray!75,thick] (2.9,0) -- (2.9,182);
+  \node[font=\tiny,color=muted,anchor=south east] at (2.82,4) {\textsc{HVX} Gear 1};
+  \node[font=\tiny,color=muted,anchor=south west] at (2.98,4) {\textsc{HMX} Gear 2 (flat)};
+  % Nanbeige4.3-3B Q4: 74.5, 95.1, 143.6, 157.5, 166.9, 176.8, 178.9
+  \draw[accent,very thick] (0.4,24.5) -- (1.4,45.1) -- (2.4,93.6) -- (3.4,107.5) -- (4.4,116.9) -- (5.4,126.8) -- (6.4,128.9);
+  \foreach \x/\y in {0.4/24.5, 1.4/45.1, 2.4/93.6, 3.4/107.5, 4.4/116.9, 5.4/126.8, 6.4/128.9} {
+    \fill[accent] (\x,\y) circle (2.1pt);
+  }
+  % Ouro-1.4B Q8: 103.9, 111.8, 130.2, 186.8, 189.1, 197.6, 213.5
+  \draw[accent2,very thick] (0.4,53.9) -- (1.4,61.8) -- (2.4,80.2) -- (3.4,136.8) -- (4.4,139.1) -- (5.4,147.6) -- (6.4,163.5);
+  \foreach \x/\y in {0.4/53.9, 1.4/61.8, 2.4/80.2, 3.4/136.8, 4.4/139.1, 5.4/147.6, 6.4/163.5} {
+    \fill[accent2] (\x,\y) ++(-1.8pt,-1.8pt) rectangle ++(3.6pt,3.6pt);
+  }
+  % Legend
+  \draw[accent,very thick] (3.5,58) -- (3.9,58); \fill[accent] (3.7,58) circle (1.8pt);
+  \node[right,font=\tiny] at (3.95,58) {Nanbeige4.3-3B Q4};
+  \draw[accent2,very thick] (3.5,40) -- (3.9,40); \fill[accent2] (3.7,40) ++(-1.5pt,-1.5pt) rectangle ++(3pt,3pt);
+  \node[right,font=\tiny] at (3.95,40) {Ouro-1.4B Q8};
+\end{tikzpicture}
+\caption{Measured \textsc{SM8750} (\texttt{Hexagon v79}) batch-width sweep in \texttt{ggml-hexagon}. Crossing $M{>}4$ shifts from \textsc{HVX} to \textsc{HMX}, making $M{=}5\to 32$ nearly flat.}
+\label{fig:twogear}
+\end{figure}
+
+Table~\ref{tab:qnn_vs_gguf} contrasts Geto's portable GGUF design with \textsc{LoopTransX}.
+
+\begin{table}[t]
+\centering
+\caption{Architectural comparison: \textsc{LoopTransX} (QNN) vs.\ Geto (\texttt{llama.cpp} / \texttt{ggml-hexagon}).}
+\label{tab:qnn_vs_gguf}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Dimension} & \textbf{LoopTransX (QNN)} & \textbf{Geto (\texttt{llama.cpp})} \\
+\midrule
+Model format & Custom W8A16 + 740\,MB graphs & Standard GGUF, 0\,MB graphs \\
+Context ceiling & 3K tokens (4K OOM) & Full trained ctx (OOM fallback) \\
+$M{=}1 \to 32$ scaling & Uniform HMX (+17\%) & Two-gear HVX$\to$HMX cliff \\
+Context compaction & None & NativeSpotlight (0-gen, 4-bit) \\
+Portability & Per-SoC compiled graphs & Any \texttt{arm64-v8a} Android chip \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{System Design}
+\subsection{Anchored Carry-Over and Suffix-Length Gated Lookahead (\texttt{w16s3})}
+A naive speculative verifier executes two NPU calls per step: one batch call to verify draft tokens, followed by a second serial call to commit the bonus/correction token $t_{\text{extra}}$. On \textsc{SM8750}, that extra serial call costs 74--104\,ms and erases half of lookahead's gain. Geto eliminates the second call via \textbf{anchored carry-over}: $t_{\text{extra}}$ rides in slot 0 of the next batch $[t_{\text{pending}}, g_1, \dots, g_{15}]$, committing the previous step's token and verifying up to 15 new replay drafts in a single \textsc{HMX} call.
+
+Because Gear 2 costs $\approx 2\times$ Gear 1, firing \textsc{HMX} on unpredictable prose where $<2$ drafts accept slows decoding ($0.78\times$--$0.88\times$). We initially tested an online expected-acceptance gate using Laplace-smoothed rates, which deadlocked at cold start ($\sum_{i} 0.5^i < 2.0$). Replacing it with a deterministic \textbf{suffix-length gate} (\texttt{GETO\_LOOKAHEAD\_MIN\_SUFFIX=3})---entering Gear 2 ($M{=}16$) only when the last $\ge 3$ tokens match the replay table and yield a $\ge 3$-token chain, otherwise staying in $M{=}1$ \textsc{HVX}---requires zero warmup and avoids prose regressions.
+
+\subsection{Zero-Generation Attention Compaction (\textbf{NativeSpotlight})}
+To solve multi-turn context growth without autoregressive summarization, we embed \textbf{NativeSpotlight} directly into \texttt{libgeto.so} (\texttt{spotlight\_jni.cpp}) backed by \texttt{Qwen3.5-0.8B-Q4\_K\_M} (508\,MB, CPU-only so it never contends with the main model for Hexagon DSP IOVA and runs on any \texttt{arm64-v8a} device).
+
+Given an older conversation transcript or oversized tool output of $N$ tokens across $L_{\text{lines}}$ lines:
+\begin{enumerate}
+  \item \textbf{Single chunked prefix prefill:} Prefill \texttt{"Document:\textbackslash n"} + transcript once on \texttt{seq\_id=0} in 512-token chunks. A \texttt{ggml\_backend\_sched\_eval\_callback} captures exact post-RoPE keys $K_{\text{prefix}} \in \mathbb{R}^{N \times H_{\text{kv}} \times d}$ across Qwen3.5's three low-depth full-attention layers $\{3, 7, 11\}$ (half depth; zero \texttt{lm\_head} decode).
+  \item \textbf{Multi-cue suffix reuse:} For a neutral baseline cue (\texttt{"general overview of the document"}) and three agent cues (active prompt, requirements/decisions, and file paths/tool errors), we copy prefix state via \texttt{llama\_memory\_seq\_cp(mem, 0, 1, -1, -1)}, decode only the $C$ cue tokens on \texttt{seq\_id=1}, and capture post-RoPE $Q_{\text{cue}}$ and $K_{\text{cue}}$.
+  \item \textbf{Sink-aware softmax \& neutral subtraction:} For each read layer $\ell$, head $h$ (GQA group $h_{\text{kv}} = \lfloor h / g \rfloor$), and cue position $c$, we compute logits over the full causal prefix $[0, N{+}c]$ in \texttt{float64} (retaining BOS/framing sinks in the softmax denominator), average over $c$, and subtract neutral attention:
+  \begin{equation}
+    A_{\text{clean}}(\ell, h, t) = \max\!\bigl(A_{\text{query}}(\ell, h, t) - A_{\text{neutral}}(\ell, h, t),\, 0\bigr).
+  \end{equation}
+  \item \textbf{Line pooling \& halo folding:} Token scores are mapped to original lines via BPE pieces, pooled per line with \texttt{top\_k\_mean} ($k{=}3$), normalized to $[0,1]$, and folded to a token budget $B$ with symmetric neighbor halo ($h{=}1$), replacing omitted spans verbatim with \texttt{... [folded lines a-b] ...}.
+\end{enumerate}
+
+\subsection{Mobile Agent Harness}
+To prevent artificial truncation and reduce total generated tokens (the primary driver of phone heat), Geto removes hardcoded 4K context and 1K output caps---requesting \texttt{llama\_model\_n\_ctx\_train} with an automatic OOM/IOVA fallback ladder ($0 \to 32\text{K} \to 16\text{K} \to 8\text{K} \to 4\text{K} \to 2\text{K}$) and \texttt{maxTokens = 8192}. It pairs this with a surgical \texttt{edit\_file} tool (avoiding full-file rewrites), pure-JVM Git via Eclipse JGit (zero Termux), a zero-build ES-Module web starter (\texttt{scaffold\_web}), thermal/memory auto-routing, and an adaptive tablet/phone Compose UI.
+
+\section{Experimental Evaluation}
+All runtime, memory, and thermal metrics are measured on physical Qualcomm Snapdragon devices accessed via Qualcomm Device Cloud (QDC), including \textsc{SM8650} (\texttt{v75}), \textsc{SM8750} (\texttt{v79}), \textsc{SM8850} (\texttt{v81}), and \textsc{SM8975} (\texttt{v85}, Android 17, 15.6\,GB RAM).
+
+\subsection{Graded Code and Math Performance on SM8975}
+Table~\ref{tab:sm8975_n30} reports our paired $N{=}30$ HumanEval~\cite{chen2021humaneval} and $N{=}30$ GSM8K~\cite{cobbe2021gsm8k} evaluations on \textsc{SM8975} (\texttt{HTP0}) with \texttt{Nanbeige4.3-3B-Q4\_K\_M}, including on-device NPU/CPU thermal zone readings (\texttt{nspq6}, \texttt{nspvxu}, \texttt{cpu-0}) and system memory usage.
+
+\begin{table}[t]
+\centering
+\caption{Graded $N{=}30$ paired evaluations of \texttt{Nanbeige4.3-3B-Q4\_K\_M} on physical Snapdragon \textsc{SM8975} (\texttt{HTP0}): Serial ($M{=}1$) vs.\ Suffix-Gated Lookahead (\texttt{w16s3}).}
+\label{tab:sm8975_n30}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Metric} & \multicolumn{2}{c}{\textbf{HumanEval ($N{=}30$)}} & \multicolumn{2}{c}{\textbf{GSM8K ($N{=}30$)}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & Serial & \texttt{w16s3} & Serial & \texttt{w16s3} \\
+\midrule
+\texttt{pass@1} & \textbf{28/30 (93.3\%)} & 27/30 (90.0\%) & \textbf{22/30 (73.3\%)} & \textbf{22/30 (73.3\%)} \\
+Median speedup & 1.00$\times$ & \textbf{1.27$\times$} & 1.00$\times$ & 0.97$\times$ \\
+Speedup IQR & --- & 1.18--1.40$\times$ & --- & 0.90--1.00$\times$ \\
+Win rate ($>1\times$) & --- & \textbf{93.3\% (28/30)} & --- & 23.3\% (7/30) \\
+Bit-exact tokens & --- & 80.0\% (24/30) & --- & 26.7\% (8/30) \\
+NPU temp (med/max) & 54.5 / 57.6\,$^\circ$C & \textbf{53.6 / 56.7\,$^\circ$C} & 59.5 / 60.8\,$^\circ$C & \textbf{58.9 / 60.2\,$^\circ$C} \\
+CPU temp (med) & 56.0\,$^\circ$C & \textbf{55.0\,$^\circ$C} & 61.5\,$^\circ$C & \textbf{60.7\,$^\circ$C} \\
+RAM used (med) & 3,418\,MB & 3,432\,MB & 3,424\,MB & 3,424\,MB \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+On structured Python code (HumanEval), \texttt{w16s3} achieves a \textbf{1.27$\times$ median speedup} (mean $1.27\times \pm 0.17\times$, peak $1.59\times$), speeds up 28 of 30 problems, runs \textbf{0.9\,$^\circ$C cooler} on the NPU and 1.0\,$^\circ$C cooler on the CPU, and preserves strong mobile coding accuracy (90.0\% vs.\ 93.3\% \texttt{pass@1}). On free-form math prose (GSM8K), \texttt{w16s3} preserves \textbf{30/30 identical pass/fail outcomes} (22/30 = 73.3\%), adds 0\,MB memory overhead, and stays 0.6\,$^\circ$C cooler while remaining near-neutral in latency ($0.97\times$ median). This contrast cleanly establishes the empirical envelope of replay-only lookahead: large wins on structured code and markup, neutral on non-repetitive prose.
+
+Across earlier cooled runs on \textsc{SM8850}, \texttt{w16s3} delivered $1.18\times$ wall speedup on full website generation with \texttt{Ouro-1.4B} (380.2\,MB app HWM, $98.4^\circ\text{C}$), $1.20\times$ on HumanEval+ ($N{=}10$, 10/10 faster, 10/10 exact), $1.11\times$ on GSM8K ($N{=}10$), and \textbf{5.54$\times$--6.16$\times$} on repeating HTML/LaTeX (79.4--94.4\,tok/s, 96/96 exact, 24/24 PyTorch-verified).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1.55cm,y=2.8cm]
+  \foreach \y in {0.0,0.25,0.50,0.75,1.00} {
+    \draw[gray!25,dashed] (0,\y) -- (4.3,\y);
+    \node[left,font=\scriptsize,color=muted] at (0,\y) {\y};
+  }
+  \draw[->] (0,0) -- (4.4,0);
+  \draw[->] (0,0) -- (0,1.08);
+  \node[rotate=90,above,font=\scriptsize] at (-0.42,0.54) {Score (0--1)};
+  \foreach \gx/\lbl/\htval/\bmval/\spval in {
+    0.55/ROC-AUC/0.575/0.668/0.919,
+    1.60/Top-5 Hit/0.450/0.500/0.850,
+    2.65/Recall@5/0.195/0.359/0.733,
+    3.70/Fold Rec/0.511/0.575/0.842
+  } {
+    \fill[gray!45,draw=gray!70] ({\gx-0.33},0) rectangle ({\gx-0.12},\htval);
+    \fill[accent2!70,draw=accent2] ({\gx-0.10},0) rectangle ({\gx+0.11},\bmval);
+    \fill[accent!85,draw=accent] ({\gx+0.13},0) rectangle ({\gx+0.34},\spval);
+    \node[above,font=\tiny,color=accent] at ({\gx+0.235},\spval) {\spval};
+    \node[below,font=\scriptsize] at (\gx,0) {\lbl};
+  }
+  % Legend
+  \fill[gray!45] (0.2,1.12) rectangle (0.38,1.18); \node[right,font=\tiny] at (0.39,1.15) {Head-Tail};
+  \fill[accent2!70] (1.35,1.12) rectangle (1.53,1.18); \node[right,font=\tiny] at (1.54,1.15) {BM25};
+  \fill[accent!85] (2.25,1.12) rectangle (2.43,1.18); \node[right,font=\tiny] at (2.44,1.15) {NativeSpotlight Q4};
+\end{tikzpicture}
+\caption{20-case on-device compaction benchmark on physical \textsc{SM8975} (\texttt{Qwen3.5-0.8B-Q4\_K\_M}, 250-token fold budget).}
+\label{fig:compaction}
+\end{figure}
+
+\subsection{On-Device Zero-Generation Compaction}
+We evaluate \textbf{NativeSpotlight} directly on \textsc{SM8975} (\texttt{Q4\_K\_M}) over a 20-case suite combining all 14 coding-agent cases from \texttt{openspotlight-mini}~\cite{openspotlight2026} (Python/Rust bugs, test logs, stack traces, repo file lists, transcripts) plus 6 multi-turn Geto agent memory cases (buried requirements, ports, dependency bans, and CI errors). Figure~\ref{fig:compaction} and Table~\ref{tab:compaction} summarize the results.
+
+\begin{table}[t]
+\centering
+\caption{20-case on-device compaction results on physical \textsc{SM8975} (250-token fold budget) vs.\ on-device Generative Summary.}
+\label{tab:compaction}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Method (on SM8975)} & \textbf{AUC} & \textbf{14-Coding} & \textbf{6-Memory} & \textbf{FoldRec} & \textbf{Latency} \\
+\midrule
+Head-Tail & 0.5747 & 0.4953 & 0.760 & 51.1\% & 0.004\,ms \\
+BM25 (on-device) & 0.6681 & 0.6199 & 0.888 & 57.5\% & 2.2\,ms \\
+Gen.\ Summary (\texttt{HTP0}) & --- & --- & --- & lossy & 15,642\,ms \\
+\textbf{NativeSpotlight Q4} & \textbf{0.9194} & \textbf{0.8848} & \textbf{1.000} & \textbf{84.2\%} & \textbf{3,415\,ms} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Key findings:
+\begin{itemize}
+  \item \textbf{4-bit quantization preserves (and slightly improves) AUC:} On the exact 14 \texttt{openspotlight-mini} cases, on-device \texttt{Qwen3.5-0.8B-Q4\_K\_M} achieves \textbf{0.8848 ROC-AUC}, exceeding \texttt{bf16} PyTorch \texttt{0.8B} (0.8701) and \texttt{bf16} \texttt{2B} (0.8579).
+  \item \textbf{4.6$\times$ faster than generative summarization:} NativeSpotlight averages 3,415\,ms on CPU vs.\ 15,642\,ms for \texttt{Nanbeige4.3-3B} generating 256-token summaries on \texttt{HTP0}.
+  \item \textbf{Low memory footprint \& 7.5$\times$ faster next-turn TTFT:} NativeSpotlight alone uses 994\,MB \texttt{VmHWM}; co-resident with \texttt{Nanbeige4.3-3B}, total peak RSS is 1,990\,MB. In a full multi-turn conversation on \textsc{SM8975}, compacting an 84-line transcript ($1,734 \to 256$ est.\ tokens, 85.2\% reduction) cut \texttt{Nanbeige4.3-3B} next-turn prompt size from 2,860 to 795 tokens, slashing \texttt{HTP0} TTFT from \textbf{1,805.5\,ms to 239.4\,ms (7.5$\times$)} and raising decode throughput from 14.96 to 18.38\,tok/s (+23\%), while preserving all 4 requirements and the buried line-51 \texttt{ERROR [dep-audit]} verbatim (verified 4/4 recall on both \textsc{SM8650} and desktop).
+\end{itemize}
+
+\section{Ablations and Hardware Systems Lessons}
+Table~\ref{tab:ablations} summarizes the component ablations for both subsystems.
+
+\begin{table}[t]
+\centering
+\caption{Component ablations for Lookahead decoding (top) and Spotlight compaction (bottom, 14-case coding-agent eval).}
+\label{tab:ablations}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llc@{}}
+\toprule
+\textbf{Subsystem / Variant} & \textbf{Observed Metric} & \textbf{Takeaway} \\
+\midrule
+Lookahead: Serial ($M{=}1$ HVX) & 1.00$\times$ baseline & Baseline \\
+$+$ Ungated \texttt{w16} (GSM8K/HE) & 0.78--0.88$\times$ & Blind HMX hurts prose \\
+$+$ Double-decode verifier & 1.00--1.08$\times$ & Extra serial call eats win \\
+$+$ Anchored + \texttt{s3} gate (\texttt{w16s3}) & \textbf{1.27$\times$ HE / 5.5--6.2$\times$ HTML} & Consistent win, cooler \\
+\midrule
+Spotlight: \texttt{0.8B} 12L raw attn & 0.8095 AUC / 50.0\% Top-5 & Beats BM25 (0.6199) \\
+$+$ Neutral-query subtraction & \textbf{0.8701 AUC / 78.6\% Top-5} & $+0.061$ AUC, $+28.6\%$ Top-5 \\
+$+$ LOOCV head calibration & \textbf{0.9000 AUC} / 78.6\% Top-5 & $+0.030$ AUC \\
+16L (\texttt{med}) vs.\ 12L (\texttt{low}) & 0.8659 vs.\ 0.8701 AUC & 12L is optimal \& smaller \\
+On-device \texttt{Q4\_K\_M} (\texttt{llama.cpp}) & \textbf{0.8848 AUC} (SM8975) & Zero quantization loss \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Building and verifying on physical Snapdragon hardware uncovered four non-obvious systems bugs worth documenting for practitioners:
+\begin{enumerate}
+  \item \textbf{Gear-switch logit rounding:} Switching between \textsc{HVX} ($M{\le}4$) and \textsc{HMX} ($M{\ge}5$) shifts quantized top-2 logit margins by $\approx 0.07$, explaining rare near-tie token flips (and why margins are bit-identical across $M{\in}\{5,8,16,32\}$).
+  \item \textbf{Op-fusion breakage on side-taps:} Flagging intermediate tensors with \texttt{GGML\_TENSOR\_FLAG\_OUTPUT} disables \texttt{htp-fusion.cpp} fusion across the loop-norm boundary, altering numerical outputs even without lookahead.
+  \item \textbf{Per-sequence context splitting:} Setting \texttt{cp.n\_seq\_max = 2} in \texttt{llama.cpp} splits \texttt{cp.n\_ctx} in half ($4096 \to 2048$/seq), silently failing prefix prefill past 2K tokens unless \texttt{cp.n\_ctx} is scaled by \texttt{n\_seq\_max}.
+  \item \textbf{Pre-RoPE tensor name collision \& gated \texttt{q\_proj} strides:} In \texttt{qwen35.cpp}, \texttt{cb\_eval} fires on both \texttt{Kcur-3 (reshaped)} (pre-RoPE) and \texttt{Kcur-3} (post-RoPE). Prefix matching (\texttt{strncmp}) appended every 512-token chunk twice, shifting real attention scores by $+512$ tokens onto unrelated log lines; enforcing exact numeric suffixes and stride-aware reads immediately restored 4/4 on-device recall.
+\end{enumerate}
+
+\section{Limitations and Future Work}
+First, replay-only lookahead relies on local repetition; accelerating non-repetitive prose on \textsc{SM8975} requires an \texttt{HTP0}-native mid-loop head and dynamic Loop Alignment (M2) in a custom FastRPC engine rather than \texttt{llama.cpp}'s statically unrolled loop graph. Second, our on-device compaction suite uses 20 cases; expanding to full \textsc{LongMemEval} and comparing against desktop \textsc{LLMLingua-2}~\cite{pan2024llmlingua2} will further strengthen external validity. Third, integrating \texttt{Ouro-1.4B} natively into upstream \texttt{llama.cpp} will allow full $N{=}30$ SM8975 cross-model comparisons without custom GGUF conversion.
+
+\section{Conclusion}
+We presented \textbf{Geto}, demonstrating that practical, high-accuracy on-device coding agents are achievable on portable GGUF models without per-SoC QNN compilation or lossy generative summarization. By pairing two-gear suffix-gated lookahead (\texttt{w16s3}) with zero-generation 4-bit attention compaction (\textbf{NativeSpotlight}), Geto achieves 90--93\% HumanEval \texttt{pass@1} at 1.27$\times$ faster and cooler NPU execution, alongside 0.9194 ROC-AUC verbatim compaction that runs 4.6$\times$ faster than generative summarization and cuts next-turn TTFT by 7.5$\times$ on physical Snapdragon hardware.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+\end{document}
