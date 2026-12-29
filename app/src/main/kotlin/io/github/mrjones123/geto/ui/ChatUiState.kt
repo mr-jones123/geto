@@ -2,18 +2,25 @@ package io.github.mrjones123.geto.ui
 
 import io.github.mrjones123.geto.agent.ToolCall
 import io.github.mrjones123.geto.hub.HfFile
+import io.github.mrjones123.geto.hub.HfRepo
 import io.github.mrjones123.geto.llm.AUTO
 import io.github.mrjones123.geto.llm.DEVICE_CPU
 import java.io.File
 
 enum class ChatRole { USER, ASSISTANT, TOOL }
 
-data class ChatMessage(val role: ChatRole, val text: String)
+data class ChatMessage(
+    val role: ChatRole,
+    val text: String,
+    val thinking: String = "",
+)
 
 data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(),
     val streaming: String = "",
     val busy: Boolean = false,
+    val threads: List<ThreadSummary> = emptyList(),
+    val activeThreadId: String? = null,
     val pendingApproval: ToolCall? = null,
     val previewUrl: String? = null,
     val modelName: String? = null,
@@ -21,7 +28,9 @@ data class ChatUiState(
     val folderName: String? = null,
     val notice: String? = null,
     val hubOpen: Boolean = false,
+    val hubQuery: String = "",
     val hubRepo: String = "",
+    val hubRepos: List<HfRepo> = emptyList(),
     val hubBusy: Boolean = false,
     val hubFiles: List<HfFile> = emptyList(),
     val hubError: String? = null,

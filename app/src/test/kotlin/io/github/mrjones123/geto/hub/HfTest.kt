@@ -54,6 +54,25 @@ class HfTest {
     }
 
     @Test
+    fun `keyword search builds gguf-filtered url and parses repo hits`() {
+        val url = Hf.searchUrl("ouro 1.4b", limit = 10)
+        assertThat(url).contains("search=ouro+1.4b")
+        assertThat(url).contains("filter=gguf")
+        assertThat(url).contains("limit=10")
+
+        val payload = """
+            [
+              {"id":"BrandeisPatrick/Ouro-1.4B-GGUF","downloads":702,"likes":1},
+              {"modelId":"BrandeisPatrick/Ouro-2.6B-GGUF","downloads":717,"likes":2}
+            ]
+        """.trimIndent()
+        assertThat(Hf.parseSearchResults(payload)).containsExactly(
+            HfRepo("BrandeisPatrick/Ouro-1.4B-GGUF", 702L, 1),
+            HfRepo("BrandeisPatrick/Ouro-2.6B-GGUF", 717L, 2),
+        ).inOrder()
+    }
+
+    @Test
     fun `the download target keeps only the basename`() {
         val downloader = HfDownloader(okhttp3.OkHttpClient(), tmp.newFolder("models"))
         assertThat(downloader.target("../../evil.gguf").absolutePath)

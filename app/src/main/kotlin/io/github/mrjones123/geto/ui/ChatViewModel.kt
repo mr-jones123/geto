@@ -14,6 +14,7 @@ import io.github.mrjones123.geto.agent.DeleteFileTool
 import io.github.mrjones123.geto.agent.ListFilesTool
 import io.github.mrjones123.geto.agent.Message
 import io.github.mrjones123.geto.agent.PreviewTool
+import io.github.mrjones123.geto.agent.Role
 import io.github.mrjones123.geto.agent.ReadFileTool
 import io.github.mrjones123.geto.agent.RunCommandTool
 import io.github.mrjones123.geto.agent.SearchFilesTool
@@ -25,7 +26,9 @@ import io.github.mrjones123.geto.hub.HfFile
 import io.github.mrjones123.geto.llm.AUTO
 import io.github.mrjones123.geto.llm.DEVICE_CPU
 import io.github.mrjones123.geto.llm.DevicePressure
+import io.github.mrjones123.geto.agent.SpotlightCompactor
 import io.github.mrjones123.geto.llm.NativeLlama
+import io.github.mrjones123.geto.llm.NativeSpotlight
 import io.github.mrjones123.geto.llm.PressureSource
 import io.github.mrjones123.geto.llm.RouteDecision
 import io.github.mrjones123.geto.llm.RoutedLlm
@@ -75,6 +78,10 @@ class ChatViewModel @JvmOverloads constructor(
         .build()
     private val modelsDir = File(application.filesDir, "models")
     private val downloads = HfDownloader(http, modelsDir)
+    private var spotlight: NativeSpotlight? = null
+    private val store = ConversationStore(File(application.filesDir, "conversations.json"))
+    private val threads = mutableListOf<ConversationThread>()
+    private var activeThreadId: String? = null
     private val history = mutableListOf<Message>()
     private var project: Project? = null
     private var preview: Preview? = null
@@ -99,12 +106,22 @@ class ChatViewModel @JvmOverloads constructor(
         }
         val lookahead = prefs.getBoolean(KEY_LOOKAHEAD, false)
         applyLookahead(lookahead)
+        threads += store.loadAll()
+        val initialThread = threads.firstOrNull()
+        if (initialThread != null) {
+            activeThreadId = initialThread.id
+            history.clear()
+            history += initialThread.history
+        }
         _state.update {
             it.copy(
                 mode = chosen,
                 devices = available,
                 localModels = listLocalModels(),
                 lookaheadEnabled = lookahead,
+                threads = threads.map { t -> t.summary() },
+                activeThreadId = initialThread?.id,
+                messages = initialThread?.messages.orEmpty(),
             )
         }
         if (chosen != AUTO) _state.update { it.copy(device = chosen) }
@@ -289,18 +306,63 @@ class ChatViewModel @JvmOverloads constructor(
     }
 
     fun browseRepo(input: String) {
-        val repo = Hf.repoId(input)
-            ?: return _state.update {
-                it.copy(hubError = "Use owner/name, like Qwen/Qwen2.5-1.5B-Instruct-GGUF.")
-            }
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) {
+            _state.update { it.copy(hubError = "Enter keywords (e.g. ouro, qwen) or owner/repo.") }
+            return
+        }
+        val repo = Hf.repoId(trimmed)
+        if (repo != null) {
+            openHfRepo(repo)
+            return
+        }
         viewModelScope.launch {
             _state.update {
-                it.copy(hubBusy = true, hubError = null, hubRepo = repo, hubFiles = emptyList())
+                it.copy(
+                    hubBusy = true,
+                    hubError = null,
+                    hubQuery = trimmed,
+                    hubRepo = "",
+                    hubFiles = emptyList(),
+                    hubRepos = emptyList(),
+                )
             }
-            runCatching { withContext(Dispatchers.IO) { Hf.listGguf(http, repo) } }
-                .onSuccess { files -> _state.update { it.copy(hubBusy = false, hubFiles = files) } }
+            runCatching { withContext(Dispatchers.IO) { Hf.searchGguf(http, trimmed) } }
+                .onSuccess { repos ->
+                    _state.update {
+                        it.copy(
+                            hubBusy = false,
+                            hubRepos = repos,
+                            hubError = if (repos.isEmpty()) "No GGUF models found for \"$trimmed\"." else null,
+                        )
+                    }
+                }
                 .onFailure { e -> _state.update { it.copy(hubBusy = false, hubError = e.message) } }
         }
+    }
+
+    fun openHfRepo(repo: String) {
+        val id = Hf.repoId(repo) ?: return
+        viewModelScope.launch {
+            _state.update {
+                it.copy(hubBusy = true, hubError = null, hubRepo = id, hubFiles = emptyList())
+            }
+            runCatching { withContext(Dispatchers.IO) { Hf.listGguf(http, id) } }
+                .onSuccess { files ->
+                    _state.update {
+                        it.copy(
+                            hubBusy = false,
+                            hubFiles = files,
+                            hubError = if (files.isEmpty()) "No .gguf files found in $id." else null,
+                        )
+                    }
+                }
+                .onFailure { e -> _state.update { it.copy(hubBusy = false, hubError = e.message) } }
+        }
+    }
+
+    fun backToHubSearch() {
+        _state.update { it.copy(hubRepo = "", hubFiles = emptyList(), hubError = null) }
     }
 
     fun downloadHf(file: HfFile) {
@@ -413,23 +475,139 @@ class ChatViewModel @JvmOverloads constructor(
             it.copy(busy = true, notice = null, messages = it.messages + ChatMessage(ChatRole.USER, trimmed))
         }
         viewModelScope.launch {
+            val activeCompactor = ensureSpotlightCompactor()
             val agent = Agent(
                 llm = llm,
                 tools = tools,
                 onEvent = { event -> onEvent(event) },
                 approve = { call -> askApproval(call) },
+                compactor = activeCompactor,
+                compactAtTokens = 3_000,
+                compactBudgetTokens = 600,
             )
-            val reply = runCatching { agent.turn(history, trimmed) }
-                .getOrElse { e -> "Something went wrong: ${e.message}" }
+            val outcome = runCatching { agent.turn(history, trimmed) }
+            val reply = outcome.getOrElse { e -> "Something went wrong: ${e.message}" }
+            val rawReasoning = if (outcome.isSuccess) {
+                history.lastOrNull { it.role == Role.ASSISTANT }?.reasoning.orEmpty()
+            } else ""
+            val parsed = ThinkingParser.parse(reply, explicitReasoning = rawReasoning, streaming = false)
             _state.update { s ->
+                val appended = if (parsed.answer.isNotBlank() || parsed.thinking.isNotBlank()) {
+                    s.messages + ChatMessage(
+                        role = ChatRole.ASSISTANT,
+                        text = parsed.answer,
+                        thinking = parsed.thinking,
+                    )
+                } else {
+                    s.messages
+                }
                 s.copy(
                     busy = false,
                     streaming = "",
-                    messages = if (reply.isNotBlank()) s.messages + ChatMessage(ChatRole.ASSISTANT, reply) else s.messages,
+                    messages = appended,
                     perf = llm.lastStats?.line(),
                 )
             }
+            persistActiveThread()
         }
+    }
+
+    fun newThread() {
+        if (isLocked(_state.value)) return
+        activeThreadId = null
+        history.clear()
+        _state.update {
+            it.copy(
+                activeThreadId = null,
+                messages = emptyList(),
+                streaming = "",
+                perf = null,
+                notice = null,
+            )
+        }
+    }
+
+    fun selectThread(id: String) {
+        if (isLocked(_state.value)) return
+        val target = threads.firstOrNull { it.id == id } ?: return
+        activeThreadId = target.id
+        history.clear()
+        history += target.history
+        _state.update {
+            it.copy(
+                activeThreadId = target.id,
+                messages = target.messages,
+                streaming = "",
+                notice = null,
+            )
+        }
+    }
+
+    fun deleteThread(id: String) {
+        if (isLocked(_state.value)) return
+        val removed = threads.removeAll { it.id == id }
+        if (!removed) return
+        val wasActive = activeThreadId == id
+        if (wasActive) {
+            activeThreadId = null
+            history.clear()
+        }
+        val summaries = threads.map { it.summary() }
+        val snapshot = threads.toList()
+        _state.update { s ->
+            s.copy(
+                threads = summaries,
+                activeThreadId = if (wasActive) null else s.activeThreadId,
+                messages = if (wasActive) emptyList() else s.messages,
+                streaming = if (wasActive) "" else s.streaming,
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) { runCatching { store.saveAll(snapshot) } }
+    }
+
+    fun deleteAllThreads() {
+        if (isLocked(_state.value)) return
+        threads.clear()
+        activeThreadId = null
+        history.clear()
+        _state.update {
+            it.copy(
+                threads = emptyList(),
+                activeThreadId = null,
+                messages = emptyList(),
+                streaming = "",
+                perf = null,
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) { runCatching { store.saveAll(emptyList()) } }
+    }
+
+    private fun persistActiveThread() {
+        val uiMessages = _state.value.messages
+        if (uiMessages.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val existingIdx = activeThreadId?.let { id -> threads.indexOfFirst { it.id == id } } ?: -1
+        val thread = if (existingIdx >= 0) {
+            threads.removeAt(existingIdx).copy(
+                updatedAt = now,
+                messages = uiMessages,
+                history = history.toList(),
+            )
+        } else {
+            val firstPrompt = uiMessages.firstOrNull { it.role == ChatRole.USER }?.text.orEmpty()
+            ConversationThread(
+                title = ConversationStore.deriveTitle(firstPrompt),
+                updatedAt = now,
+                messages = uiMessages,
+                history = history.toList(),
+            )
+        }
+        threads.add(0, thread)
+        activeThreadId = thread.id
+        val summaries = threads.map { it.summary() }
+        val snapshot = threads.toList()
+        _state.update { it.copy(activeThreadId = thread.id, threads = summaries) }
+        viewModelScope.launch(Dispatchers.IO) { runCatching { store.saveAll(snapshot) } }
     }
 
     private fun onEvent(event: AgentEvent) {
@@ -490,8 +668,27 @@ class ChatViewModel @JvmOverloads constructor(
         _state.update { it.copy(notice = null) }
     }
 
+    private suspend fun ensureSpotlightCompactor(): SpotlightCompactor? {
+        val existing = spotlight
+        if (existing != null && existing.isLoaded) return SpotlightCompactor(existing)
+        val file = NativeSpotlight.findModel(modelsDir) ?: return null
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val s = NativeSpotlight()
+                if (s.load(file.absolutePath)) {
+                    spotlight = s
+                    SpotlightCompactor(s)
+                } else {
+                    s.close()
+                    null
+                }
+            }.getOrNull()
+        }
+    }
+
     override fun onCleared() {
         pressureJob?.cancel()
+        spotlight?.close()
         llm.unload()
         preview?.close()
         super.onCleared()

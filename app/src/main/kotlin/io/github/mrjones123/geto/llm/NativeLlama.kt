@@ -46,7 +46,8 @@ interface RoutedLlm : Llm {
 
 class NativeLlama(
     private val libDir: String,
-    private val contextTokens: Int = 4096,
+    /** 0 = model's full trained context window (llama_model_n_ctx_train), with safe OOM fallback. */
+    private val contextTokens: Int = 0,
     private val threads: Int = 4,
 ) : RoutedLlm {
     private var handle: Long = 0L
@@ -113,7 +114,17 @@ class NativeLlama(
                 nativeFree(handle)
                 handle = 0L
             }
-            handle = nativeLoad(path, contextTokens, threads, gpuLayers, device, draftPath)
+            val candidates = if (contextTokens == 0) {
+                listOf(0, 32_768, 16_384, 8_192, 4_096, 2_048)
+            } else {
+                listOf(contextTokens)
+            }
+            var loaded = 0L
+            for (ctx in candidates) {
+                loaded = nativeLoad(path, ctx, threads, gpuLayers, device, draftPath)
+                if (loaded != 0L) break
+            }
+            handle = loaded
             check(handle != 0L) { "Could not load the model from $path." }
         }
     }
@@ -141,6 +152,9 @@ class NativeLlama(
             enableThinking,
         )
         check(prompt.isNotEmpty()) { "Could not render the prompt with the model's chat template." }
+        if (enableThinking) {
+            io.github.mrjones123.geto.ui.ThinkingParser.prefilledOpenTag(prompt)?.let(onToken)
+        }
         val start = System.nanoTime()
         var firstToken = 0L
         var pieces = 0

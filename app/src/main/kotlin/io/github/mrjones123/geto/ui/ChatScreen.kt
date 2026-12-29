@@ -32,6 +32,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.mrjones123.geto.agent.ToolCall
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val Ink = Color(0xff090909)
 private val Panel = Color(0xff191919)
@@ -71,6 +75,7 @@ private fun SettingsSheet(active: Sheet, state: ChatUiState, viewModel: ChatView
     val locked = state.locked
     val route = state.route
     ModalBottomSheet(onDismissRequest = { show(null) }, containerColor = Panel,
+        sheetMaxWidth = 560.dp,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 12.dp)) {
             Text(when (active) {
@@ -135,6 +140,9 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
     val state by viewModel.state.collectAsState()
     var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
     var text by rememberSaveable { mutableStateOf("") }
+    var confirmClearAll by rememberSaveable { mutableStateOf(false) }
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let(viewModel::pickFolder)
@@ -158,82 +166,366 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
         }
     }
     MaterialTheme(colorScheme = OrbitColors, typography = OrbitType) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { sheet = Sheet.Model }, modifier = Modifier.weight(1f, fill = false)) {
-                        val label = when {
-                            state.loadingModel -> "Loading model…"
-                            else -> state.modelName?.removeSuffix(".gguf") ?: "Pick a model"
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val layout = computeScreenLayout(maxWidth.value.toInt(), maxHeight.value.toInt())
+            val mainContent: @Composable () -> Unit = {
+                ChatMainPane(
+                    state = state,
+                    layout = layout,
+                    text = text,
+                    onTextChange = { text = it },
+                    locked = locked,
+                    route = route,
+                    onOpenDrawer = { scope.launch { drawerState.open() } },
+                    onOpenSheet = { sheet = it },
+                    onNewThread = viewModel::newThread,
+                    onDismissNotice = viewModel::dismissNotice,
+                    onSubmit = ::submit,
+                    onStop = viewModel::stop,
+                    onPickFolder = { pickFolder.launch(null) },
+                    onSavePreviewHtml = viewModel::saveAndPreviewHtml,
+                )
+            }
+            if (layout.permanentDrawer) {
+                PermanentNavigationDrawer(
+                    drawerContent = {
+                        PermanentDrawerSheet(
+                            drawerContainerColor = Panel,
+                            drawerContentColor = Color.White,
+                            modifier = Modifier.width(292.dp),
+                        ) {
+                            Row(Modifier.fillMaxSize()) {
+                                Box(Modifier.weight(1f)) {
+                                    ThreadsDrawerBody(
+                                        threads = state.threads,
+                                        activeThreadId = state.activeThreadId,
+                                        locked = locked,
+                                        onNewChat = viewModel::newThread,
+                                        onSelect = viewModel::selectThread,
+                                        onDelete = viewModel::deleteThread,
+                                        onRequestClearAll = { confirmClearAll = true },
+                                    )
+                                }
+                                VerticalDivider(color = Line)
+                            }
                         }
-                        Text(label, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.width(8.dp))
-                        Glyph(Mark.Down, Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = { sheet = Sheet.Session }) {
-                        Glyph(Mark.Settings, Modifier.size(22.dp).semantics { contentDescription = "Session settings" })
+                    },
+                    content = mainContent,
+                )
+            } else {
+                ModalNavigationDrawer(
+                    drawerState = drawerState,
+                    drawerContent = {
+                        ModalDrawerSheet(
+                            drawerContainerColor = Panel,
+                            drawerContentColor = Color.White,
+                            modifier = Modifier.widthIn(max = 310.dp),
+                        ) {
+                            ThreadsDrawerBody(
+                                threads = state.threads,
+                                activeThreadId = state.activeThreadId,
+                                locked = locked,
+                                onNewChat = {
+                                    viewModel.newThread()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onSelect = { id ->
+                                    viewModel.selectThread(id)
+                                    scope.launch { drawerState.close() }
+                                },
+                                onDelete = viewModel::deleteThread,
+                                onRequestClearAll = { confirmClearAll = true },
+                            )
+                        }
+                    },
+                    content = mainContent,
+                )
+            }
+            sheet?.let { active ->
+                SettingsSheet(active, state, viewModel, { sheet = it },
+                    { pickFolder.launch(null) }, { pickModel.launch(arrayOf("*/*")) })
+            }
+            state.pendingApproval?.let { ApprovalCard(it, viewModel::resolveApproval) }
+            state.previewUrl?.let { PreviewDialog(it, viewModel::closePreview) }
+            if (confirmClearAll) {
+                AlertDialog(
+                    onDismissRequest = { confirmClearAll = false },
+                    containerColor = Panel,
+                    title = { Text("Delete all threads?", style = mono(18)) },
+                    text = { Text("This permanently deletes all saved conversations on this device.", style = mono(13), color = Muted) },
+                    dismissButton = { TextButton(onClick = { confirmClearAll = false }) { Text("Cancel") } },
+                    confirmButton = {
+                        Button(onClick = {
+                            confirmClearAll = false
+                            viewModel.deleteAllThreads()
+                            scope.launch { drawerState.close() }
+                        }) { Text("Delete all") }
+                    },
+                )
+            }
+            if (state.hubOpen) HubDialog(
+                query = state.hubQuery,
+                repo = state.hubRepo,
+                repos = state.hubRepos,
+                files = state.hubFiles,
+                localModels = state.localModels,
+                activeModelName = state.modelName,
+                busy = state.hubBusy,
+                error = state.hubError,
+                progress = state.hubProgress,
+                onSearch = viewModel::browseRepo,
+                onSelectRepo = viewModel::openHfRepo,
+                onBackToSearch = viewModel::backToHubSearch,
+                onDownload = viewModel::downloadHf,
+                onSelectLocal = viewModel::selectLocalModel,
+                onCancelDownload = viewModel::cancelDownload,
+                onClose = viewModel::closeHub,
+                fullScreen = layout.dialogFullScreen,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChatMainPane(
+    state: ChatUiState,
+    layout: ScreenLayout,
+    text: String,
+    onTextChange: (String) -> Unit,
+    locked: Boolean,
+    route: String,
+    onOpenDrawer: () -> Unit,
+    onOpenSheet: (Sheet) -> Unit,
+    onNewThread: () -> Unit,
+    onDismissNotice: () -> Unit,
+    onSubmit: (String) -> Unit,
+    onStop: () -> Unit,
+    onPickFolder: () -> Unit,
+    onSavePreviewHtml: (String) -> Unit,
+) {
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().systemBarsPadding().imePadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = if (layout.permanentDrawer) 14.dp else 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!layout.permanentDrawer) {
+                    IconButton(onClick = onOpenDrawer) {
+                        Glyph(Mark.Menu, Modifier.size(21.dp).semantics { contentDescription = "Conversations" })
                     }
                 }
-                state.notice?.let { NoticeCard(it, viewModel::dismissNotice) }
+                TextButton(onClick = { onOpenSheet(Sheet.Model) }, modifier = Modifier.weight(1f, fill = false)) {
+                    val label = when {
+                        state.loadingModel -> "Loading model…"
+                        else -> state.modelName?.removeSuffix(".gguf") ?: "Pick a model"
+                    }
+                    Text(label, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(6.dp))
+                    Glyph(Mark.Down, Modifier.size(16.dp))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onNewThread,
+                        enabled = !locked && state.messages.isNotEmpty(),
+                    ) {
+                        Glyph(
+                            Mark.Plus,
+                            Modifier.size(20.dp).semantics { contentDescription = "New chat" },
+                            color = if (!locked && state.messages.isNotEmpty()) Color.White else Muted,
+                        )
+                    }
+                    IconButton(onClick = { onOpenSheet(Sheet.Session) }) {
+                        Glyph(Mark.Settings, Modifier.size(21.dp).semantics { contentDescription = "Session settings" })
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .widthIn(max = layout.contentMaxWidthDp.dp),
+            ) {
+                state.notice?.let { NoticeCard(it, onDismissNotice) }
                 state.routeNote?.let { Text(it, Modifier.padding(horizontal = 18.dp), style = mono(12), color = Muted) }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (state.messages.isEmpty() && state.streaming.isEmpty()) Home(::submit)
-                    else Conversation(state, onSavePreviewHtml = viewModel::saveAndPreviewHtml)
+                    if (state.messages.isEmpty() && state.streaming.isEmpty()) {
+                        Home(onSubmit, twoPane = layout.twoPaneHome)
+                    } else {
+                        Conversation(state, onSavePreviewHtml = onSavePreviewHtml)
+                    }
                 }
-                Composer(text, { text = it }, state.busy, !locked && !state.paused, { submit(text) }, viewModel::stop)
+                Composer(text, onTextChange, state.busy, !locked && !state.paused, { onSubmit(text) }, onStop)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { pickFolder.launch(null) }, enabled = !locked, modifier = Modifier.weight(1f)) {
+                    TextButton(onClick = onPickFolder, enabled = !locked, modifier = Modifier.weight(1f)) {
                         Glyph(Mark.Folder, Modifier.size(16.dp), Muted)
                         Spacer(Modifier.width(8.dp))
                         Text(state.folderName ?: "Pick folder", Modifier.weight(1f), style = mono(12), color = Muted,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    TextButton(onClick = { sheet = Sheet.Backend }) {
+                    TextButton(onClick = { onOpenSheet(Sheet.Backend) }) {
                         Glyph(Mark.Chip, Modifier.size(17.dp), Muted)
                         Text("  $route", style = mono(12), color = Muted)
                     }
                 }
             }
         }
-        sheet?.let { active ->
-            SettingsSheet(active, state, viewModel, { sheet = it },
-                { pickFolder.launch(null) }, { pickModel.launch(arrayOf("*/*")) })
-        }
-        state.pendingApproval?.let { ApprovalCard(it, viewModel::resolveApproval) }
-        state.previewUrl?.let { PreviewDialog(it, viewModel::closePreview) }
-        if (state.hubOpen) HubDialog(
-            repo = state.hubRepo,
-            files = state.hubFiles,
-            localModels = state.localModels,
-            activeModelName = state.modelName,
-            busy = state.hubBusy,
-            error = state.hubError,
-            progress = state.hubProgress,
-            onBrowse = viewModel::browseRepo,
-            onDownload = viewModel::downloadHf,
-            onSelectLocal = viewModel::selectLocalModel,
-            onCancelDownload = viewModel::cancelDownload,
-            onClose = viewModel::closeHub,
-        )
     }
 }
 
 @Composable
-private fun Home(submit: (String) -> Unit) {
+private fun ThreadsDrawerBody(
+    threads: List<ThreadSummary>,
+    activeThreadId: String?,
+    locked: Boolean,
+    onNewChat: () -> Unit,
+    onSelect: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onRequestClearAll: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Threads", style = mono(18))
+                Surface(
+                    onClick = onNewChat,
+                    enabled = !locked,
+                    shape = RoundedCornerShape(10.dp),
+                    color = Ink,
+                    border = BorderStroke(1.dp, Line),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Glyph(Mark.Plus, Modifier.size(14.dp), if (locked) Muted else Color.White)
+                        Text("New", style = mono(12), color = if (locked) Muted else Color.White)
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            HorizontalDivider(color = Line)
+            if (threads.isEmpty()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text("No saved conversations yet.", style = mono(12), color = Muted)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(threads, key = { it.id }) { thread ->
+                        val active = thread.id == activeThreadId
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (active) Line else Color.Transparent,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !locked) { onSelect(thread.id) }
+                                    .padding(start = 10.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = thread.title,
+                                        style = mono(13),
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${thread.messageCount} msgs · ${formatTimestamp(thread.updatedAt)}",
+                                        style = mono(11),
+                                        color = Muted,
+                                        maxLines = 1,
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onDelete(thread.id) },
+                                    enabled = !locked,
+                                ) {
+                                    Glyph(
+                                        Mark.Trash,
+                                        Modifier.size(16.dp).semantics { contentDescription = "Delete thread" },
+                                        color = Muted,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (threads.size > 1) {
+                HorizontalDivider(color = Line)
+                TextButton(
+                    onClick = onRequestClearAll,
+                    enabled = !locked,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Delete all threads", style = mono(12), color = Muted)
+                }
+            }
+        }
+}
+
+private fun formatTimestamp(epochMs: Long): String {
+    if (epochMs <= 0L) return ""
+    val fmt = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
+    return fmt.format(Date(epochMs))
+}
+
+@Composable
+private fun Home(submit: (String) -> Unit, twoPane: Boolean = false) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val artworkHeight = (maxHeight - 305.dp).coerceIn(140.dp, 360.dp)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
-            OrbitArt(Modifier.fillMaxWidth().height(artworkHeight))
-            Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp)) {
-                Text("geto_", style = mono(52).copy(letterSpacing = (-3).sp))
-                Text("What should we work on?", color = Muted, style = mono(14))
-                Spacer(Modifier.height(18.dp))
-                Option("Summarize this project", Mark.File) { submit("Summarize this project.") }
-                Option("Find open TODOs", Mark.Search) { submit("Find open TODOs in this project.") }
-                Option("Run unit tests", Mark.Terminal) { submit("Run the unit tests and report any failures.") }
+        if (twoPane) {
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(28.dp),
+            ) {
+                OrbitArt(Modifier.weight(0.45f).heightIn(min = 200.dp, max = 360.dp).fillMaxHeight(0.75f))
+                Column(
+                    Modifier.weight(0.55f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    HomePrompts(submit)
+                }
+            }
+        } else {
+            val artworkHeight = (maxHeight - 305.dp).coerceIn(140.dp, 360.dp)
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                OrbitArt(Modifier.fillMaxWidth().height(artworkHeight))
+                Column(Modifier.fillMaxWidth().widthIn(max = 620.dp).padding(horizontal = 22.dp, vertical = 18.dp)) {
+                    HomePrompts(submit)
+                }
             }
         }
     }
+}
+
+@Composable
+private fun HomePrompts(submit: (String) -> Unit) {
+    Text("geto_", style = mono(52).copy(letterSpacing = (-3).sp))
+    Text("What should we work on?", color = Muted, style = mono(14))
+    Spacer(Modifier.height(18.dp))
+    Option("Summarize this project", Mark.File) { submit("Summarize this project.") }
+    Option("Find open TODOs", Mark.Search) { submit("Find open TODOs in this project.") }
+    Option("Run unit tests", Mark.Terminal) { submit("Run the unit tests and report any failures.") }
 }
 
 @Composable
@@ -255,10 +547,19 @@ private fun Conversation(state: ChatUiState, onSavePreviewHtml: (String) -> Unit
         list.scrollToItem(if (streaming) state.messages.size else state.messages.lastIndex.coerceAtLeast(0))
     }
     LazyColumn(state = list, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
-        items(state.messages) { MessageRow(it, onSavePreviewHtml) }
-        if (streaming) item { MessageRow(ChatMessage(ChatRole.ASSISTANT, state.streaming), onSavePreviewHtml) }
-        else if (state.busy) item { Text("Working…", style = mono(12), color = Muted) }
+        verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+        items(state.messages) { MessageRow(it, isStreaming = false, onSavePreviewHtml = onSavePreviewHtml) }
+        if (streaming) {
+            item {
+                MessageRow(
+                    message = ChatMessage(ChatRole.ASSISTANT, state.streaming),
+                    isStreaming = true,
+                    onSavePreviewHtml = onSavePreviewHtml,
+                )
+            }
+        } else if (state.busy) {
+            item { Text("Working…", style = mono(12), color = Muted) }
+        }
     }
 }
 
@@ -285,7 +586,49 @@ private fun NoticeCard(notice: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun MessageRow(message: ChatMessage, onSavePreviewHtml: (String) -> Unit) {
+private fun ThinkingAccordion(thinking: String, isThinking: Boolean) {
+    var expanded by remember { mutableStateOf(false) }
+    val label = when {
+        isThinking -> "Thinking…"
+        expanded -> "Hide thinking"
+        else -> "Thought · Tap to view"
+    }
+    Surface(
+        onClick = { expanded = !expanded },
+        shape = RoundedCornerShape(10.dp),
+        color = Panel,
+        border = BorderStroke(1.dp, Line),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(label, style = mono(12), color = Muted)
+                Text(if (expanded) "▲" else "▼", style = mono(10), color = Muted)
+            }
+            if (expanded && thinking.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                HorizontalDivider(color = Line)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = thinking,
+                    style = mono(12),
+                    color = Muted,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageRow(
+    message: ChatMessage,
+    isStreaming: Boolean,
+    onSavePreviewHtml: (String) -> Unit,
+) {
     when (message.role) {
         ChatRole.USER -> Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             Surface(
@@ -301,20 +644,26 @@ private fun MessageRow(message: ChatMessage, onSavePreviewHtml: (String) -> Unit
             }
         }
         ChatRole.ASSISTANT -> {
-            val htmlSnippet = remember(message.text) { RichContent.extractFirstHtml(message.text) }
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
-                if (RichContent.hasRichContent(message.text)) {
-                    RichMessageView(message.text)
-                } else {
-                    Text(
-                        text = message.text,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
+            val parsed = remember(message.text, message.thinking, isStreaming) {
+                ThinkingParser.parse(message.text, explicitReasoning = message.thinking, streaming = isStreaming)
+            }
+            val answer = parsed.answer
+            val htmlSnippet = remember(answer) { RichContent.extractFirstHtml(answer) }
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (parsed.thinking.isNotBlank() || parsed.isThinking) {
+                    ThinkingAccordion(parsed.thinking, parsed.isThinking)
+                }
+                if (answer.isNotBlank()) {
+                    if (RichContent.hasRichContent(answer)) {
+                        RichMessageView(answer)
+                    } else {
+                        MarkdownView(answer)
+                    }
                 }
                 if (htmlSnippet != null) {
-                    Spacer(Modifier.height(6.dp))
                     Surface(
                         onClick = { onSavePreviewHtml(htmlSnippet) },
                         shape = RoundedCornerShape(10.dp),

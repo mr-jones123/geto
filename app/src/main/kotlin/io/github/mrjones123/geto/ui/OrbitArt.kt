@@ -74,7 +74,7 @@ internal fun OrbitArt(modifier: Modifier) {
     }
 }
 
-enum class Mark { Folder, Settings, Chip, File, Search, Terminal, Diagonal, Send, Down }
+enum class Mark { Folder, Settings, Chip, File, Search, Terminal, Diagonal, Send, Down, Menu, Plus, Trash, Back }
 
 @Composable
 internal fun Glyph(mark: Mark, modifier: Modifier, color: Color = Color.White) {
@@ -102,6 +102,13 @@ internal fun Glyph(mark: Mark, modifier: Modifier, color: Color = Color.White) {
             Mark.Diagonal -> { line(5,19,19,5); line(6,5,19,5); line(19,5,19,18) }
             Mark.Send -> { line(12,4,12,20); line(5,11,12,4); line(12,4,19,11) }
             Mark.Down -> { line(6,9,12,15); line(12,15,18,9) }
+            Mark.Menu -> { line(4,7,20,7); line(4,12,20,12); line(4,17,15,17) }
+            Mark.Plus -> { line(12,5,12,19); line(5,12,19,12) }
+            Mark.Trash -> {
+                line(4,7,20,7); line(9,4,15,4); box(6,7,12,14)
+                line(10,11,10,17); line(14,11,14,17)
+            }
+            Mark.Back -> { line(19,12,5,12); line(11,6,5,12); line(5,12,11,18) }
         }
     }
 }

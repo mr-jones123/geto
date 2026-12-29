@@ -115,7 +115,19 @@ object RichContent {
                 font-family: ui-monospace, "SF Mono", Menlo, monospace;
                 font-size: 14px; line-height: 1.5;
               }
-              .prose { margin: 4px 0; white-space: pre-wrap; word-wrap: break-word; }
+              .prose { margin: 4px 0; word-wrap: break-word; }
+              .prose p { margin: 4px 0; white-space: pre-wrap; }
+              .prose h1, .prose h2, .prose h3, .prose h4 { margin: 8px 0 4px; font-weight: 700; line-height: 1.3; }
+              .prose h1 { font-size: 19px; } .prose h2 { font-size: 17px; } .prose h3 { font-size: 15px; }
+              .prose code { background: #232323; padding: 1px 4px; border-radius: 4px; font-size: 13px; }
+              .prose pre { background: #141414; border: 1px solid #383838; border-radius: 8px; padding: 10px; overflow-x: auto; margin: 6px 0; }
+              .prose pre code { background: none; padding: 0; }
+              .prose ul, .prose ol { margin: 4px 0; padding-left: 20px; }
+              .prose blockquote { margin: 6px 0; padding-left: 10px; border-left: 3px solid #ABABAB; color: #ABABAB; }
+              .prose hr { border: 0; border-top: 1px solid #383838; margin: 8px 0; }
+              .prose table { border-collapse: collapse; margin: 6px 0; width: 100%; font-size: 13px; }
+              .prose th, .prose td { border: 1px solid #383838; padding: 5px 8px; text-align: left; }
+              .prose th { background: #191919; }
               .math-inline {
                 font-family: Georgia, "Times New Roman", serif;
                 font-style: italic;
@@ -156,20 +168,60 @@ object RichContent {
     }
 
     internal fun renderProseWithInlineMath(text: String): String {
+        val blocks = MarkdownParser.parseBlocks(text)
+        return buildString {
+            for (b in blocks) {
+                when (b) {
+                    is MarkdownBlock.Heading -> append("<h${b.level}>").append(inlineMdAndMath(b.text)).append("</h${b.level}>")
+                    is MarkdownBlock.CodeBlock -> append("<pre><code>").append(escapeHtml(b.code)).append("</code></pre>")
+                    is MarkdownBlock.BulletItem -> append("<ul><li>").append(inlineMdAndMath(b.text)).append("</li></ul>")
+                    is MarkdownBlock.NumberedItem -> append("<ol start=\"${b.number}\"><li>").append(inlineMdAndMath(b.text)).append("</li></ol>")
+                    is MarkdownBlock.Blockquote -> append("<blockquote>").append(inlineMdAndMath(b.text)).append("</blockquote>")
+                    is MarkdownBlock.HorizontalRule -> append("<hr/>")
+                    is MarkdownBlock.Table -> append(renderHtmlTable(b))
+                    is MarkdownBlock.Paragraph -> append("<p>").append(inlineMdAndMath(b.text)).append("</p>")
+                }
+            }
+        }
+    }
+
+    private fun renderHtmlTable(table: MarkdownBlock.Table): String = buildString {
+        append("<table><thead><tr>")
+        for (h in table.headers) append("<th>").append(inlineMdAndMath(h)).append("</th>")
+        append("</tr></thead><tbody>")
+        for (row in table.rows) {
+            append("<tr>")
+            for (cell in row) append("<td>").append(inlineMdAndMath(cell)).append("</td>")
+            append("</tr>")
+        }
+        append("</tbody></table>")
+    }
+
+    private fun inlineMdAndMath(text: String): String {
         val out = StringBuilder()
         var cursor = 0
         for (m in INLINE_MATH.findAll(text)) {
             if (m.range.first > cursor) {
-                out.append(escapeHtml(text.substring(cursor, m.range.first)))
+                out.append(inlineMarkdownToHtml(text.substring(cursor, m.range.first)))
             }
             val latex = (m.groupValues[1].ifEmpty { m.groupValues[2] }).trim()
             out.append("<span class=\"math-inline\">").append(latexToHtml(latex)).append("</span>")
             cursor = m.range.last + 1
         }
         if (cursor < text.length) {
-            out.append(escapeHtml(text.substring(cursor)))
+            out.append(inlineMarkdownToHtml(text.substring(cursor)))
         }
         return out.toString()
+    }
+
+    private fun inlineMarkdownToHtml(text: String): String {
+        var s = escapeHtml(text)
+        s = s.replace(Regex("`([^`]+)`")) { "<code>${it.groupValues[1]}</code>" }
+        s = s.replace(Regex("\\*\\*\\*(.+?)\\*\\*\\*")) { "<strong><em>${it.groupValues[1]}</em></strong>" }
+        s = s.replace(Regex("\\*\\*(.+?)\\*\\*")) { "<strong>${it.groupValues[1]}</strong>" }
+        s = s.replace(Regex("~~(.+?)~~")) { "<del>${it.groupValues[1]}</del>" }
+        s = s.replace(Regex("(?<!\\*)\\*([^\\s*][^*]*?)\\*(?!\\*)")) { "<em>${it.groupValues[1]}</em>" }
+        return s
     }
 
     /** Offline LaTeX-to-HTML converter covering common academic math notation. */

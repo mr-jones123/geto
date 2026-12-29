@@ -20,15 +20,27 @@ class Agent(
     private val llm: Llm,
     private val tools: List<Tool>,
     private val maxRounds: Int = 12,
-    private val maxTokens: Int = 1024,
+    private val maxTokens: Int = 8192,
     private val enableThinking: Boolean = true,
     private val onEvent: (AgentEvent) -> Unit = {},
     private val approve: suspend (ToolCall) -> Boolean = { false },
+    private val compactor: SpotlightCompactor? = null,
+    private val compactAtTokens: Int = 0,
+    private val compactBudgetTokens: Int = 450,
+    private val onCompacted: ((CompactionResult) -> Unit)? = null,
 ) {
     private val system = Prompt.system()
     private val specs = tools.map { it.spec }
 
     suspend fun turn(history: MutableList<Message>, userText: String): String {
+        if (compactor != null && compactAtTokens > 0 &&
+            SpotlightCompactor.estimateMessagesTokens(history) >= compactAtTokens
+        ) {
+            val res = compactor.compactHistory(history, activePrompt = userText, tokenBudget = compactBudgetTokens)
+            history.clear()
+            history += res.compactedHistory
+            onCompacted?.invoke(res)
+        }
         history += Message(Role.USER, userText)
         for (round in 1..maxRounds) {
             val prompt = listOf(Message(Role.SYSTEM, system)) + history
@@ -36,7 +48,7 @@ class Agent(
                 onEvent(AgentEvent.Token(it))
             }
             if (reply.toolCalls.isEmpty()) {
-                history += Message(Role.ASSISTANT, reply.content)
+                history += Message(Role.ASSISTANT, reply.content, reasoning = reply.reasoning)
                 return reply.content.trim()
             }
             val exhausted = exhaustedWrite(reply)
