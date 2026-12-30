@@ -4,6 +4,8 @@
 
 > **Download Android APK (`v0.1.1`):** **[geto-v0.1.1-arm64-v8a.apk](https://github.com/mr-jones123/geto/releases/download/v0.1.1/geto-v0.1.1-arm64-v8a.apk)** ([All Releases](https://github.com/mr-jones123/geto/releases/tag/v0.1.1)) — Android 10+ (`arm64-v8a`), works on any phone or tablet (automatic Qualcomm Hexagon NPU acceleration on Snapdragon, clean CPU fallback on any other chip).
 >
+> **Project Page (Live Demos & Paper):** **https://mr-jones123.github.io/geto-project-page/**
+>
 > **Technical Paper:** [paper/main.pdf](paper/main.pdf) ([LaTeX source](paper/main.tex)) — *Geto: Practical On-Device Coding Agents via Two-Gear NPU Lookahead and Zero-Generation Attention Compaction*
 
 ## Screenshots
