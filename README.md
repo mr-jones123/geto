@@ -74,7 +74,7 @@ Native libraries (`libgeto.so`, `libllama.so`, `libggml-*.so`, `libbusybox.so`) 
 | [docs/ARCHITECTURE/](docs/ARCHITECTURE/README.md) | System architecture, looped transformers on mobile NPUs, `NativeSpotlight` JNI, tool-call schema, `d1` navigator |
 | [docs/METHODOLOGY/](docs/METHODOLOGY/README.md) | Evaluation protocols, on-device compaction & lookahead benchmarks, raw SM8975 JSON results |
 | [docs/FEATURES/](docs/FEATURES/README.md) | App features, agent tools, tablet UI, and full reference guide |
-| [paper/main.pdf](paper/main.pdf) | Compiled 13-page arXiv-format technical paper ([main.tex](paper/main.tex), [refs.bib](paper/refs.bib)) |
+| [paper/main.pdf](paper/main.pdf) | Compiled 9-page two-column arXiv-format technical paper ([main.tex](paper/main.tex), [refs.bib](paper/refs.bib)) |
 
 ## Credits & Acknowledgments
 
